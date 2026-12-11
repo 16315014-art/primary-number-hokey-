@@ -1,0 +1,2498 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>素数ホッケー | PRIME HOCKEY</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&family=Orbitron:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030712;
+      font-family: 'Inter', sans-serif;
+      touch-action: none;
+    }
+
+    #arenaContainer, #gameCanvas {
+      touch-action: none;
+    }
+
+    .font-arcade {
+      font-family: 'Orbitron', sans-serif;
+      letter-spacing: 0.05em;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 18px rgba(34, 211, 238, 0.35), inset 0 0 12px rgba(34, 211, 238, 0.2);
+      }
+      50% {
+        box-shadow: 0 0 30px rgba(244, 114, 182, 0.45), inset 0 0 18px rgba(244, 114, 182, 0.25);
+      }
+    }
+
+    .arcade-cabinet-frame {
+      animation: pulseGlow 4s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-pop-in {
+      animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes bannerBurst {
+      0% { transform: scale(0.55); opacity: 0; }
+      55% { transform: scale(1.08); opacity: 1; }
+      80% { transform: scale(0.97); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-banner-burst {
+      animation: bannerBurst 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .arcade-btn-push {
+      transition: transform 0.1s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .arcade-btn-push:active {
+      transform: translateY(2px) scale(0.98);
+    }
+
+    .arcade-bg-grid {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.18), transparent 62%),
+        radial-gradient(circle at 50% 100%, rgba(244, 114, 182, 0.14), transparent 62%),
+        linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    }
+
+    button {
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between text-white bg-slate-950 arcade-bg-grid">
+
+  <!-- TOP ARCADE HUD HEADER -->
+  <header class="w-full px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 shrink-0 z-20 bg-slate-950/90 border-b-2 border-cyan-500/30 shadow-[0_4px_20px_rgba(0,0,0,0.6)]">
+    <!-- Left: Game Title & Mode Badges -->
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-[0_0_12px_rgba(34,211,238,0.5)] shrink-0 border border-white/40">
+        <span class="font-arcade font-black text-slate-950 text-sm sm:text-base">P</span>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <h1 id="headerTitle" class="font-arcade font-black text-xs sm:text-sm tracking-wider bg-gradient-to-r from-cyan-300 via-white to-pink-300 bg-clip-text text-transparent truncate">
+            PRIME HOCKEY
+          </h1>
+          <span id="headerRuleBadge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-black text-[10px] shrink-0">
+            素数
+          </span>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] font-bold text-slate-300">
+          <span id="headerTargetBadge" class="text-cyan-300 font-arcade">WIN: 5</span>
+          <span class="text-slate-600">|</span>
+          <span id="headerMatchScore" class="font-arcade tracking-wider">
+            <span class="text-cyan-300" id="hudScoreP1">0</span>
+            <span class="text-slate-500 mx-0.5">-</span>
+            <span class="text-pink-400" id="hudScoreP2">0</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Action Buttons -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="btnHint" type="button" title="素数ヒント切替" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black text-slate-300 flex items-center gap-1 transition active:scale-95">
+        <span class="w-2 h-2 rounded-full bg-slate-500" id="hintDot"></span>
+        <span>ヒント</span>
+      </button>
+
+      <button id="btnSound" type="button" title="サウンド切替" class="p-2 sm:p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 transition active:scale-95" aria-label="サウンド切替">
+        <svg id="iconSoundOn" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+        </svg>
+        <svg id="iconSoundOff" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+        </svg>
+      </button>
+
+      <button id="btnRules" type="button" title="遊び方" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black text-amber-300 transition active:scale-95">
+        ルール
+      </button>
+
+      <button id="btnPause" type="button" title="一時停止" class="p-2 sm:p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 transition active:scale-95" aria-label="一時停止">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24">
+          <rect x="6" y="5" width="4" height="14" rx="1.5" />
+          <rect x="14" y="5" width="4" height="14" rx="1.5" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN ARENA WRAPPER -->
+  <main class="flex-1 w-full flex items-center justify-center p-1.5 sm:p-2.5 min-h-0">
+    <div id="arenaContainer" class="relative rounded-2xl overflow-hidden border-2 border-cyan-400/90 arcade-cabinet-frame bg-slate-950">
+      <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+      <!-- GOAL / SCORE POPUP BANNER (SINGLE & PVP DUAL SYMMETRIC) -->
+      <div id="eventBanner" class="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-150">
+        <!-- Single / CPU Mode Center Banner -->
+        <div id="eventBannerSingleWrap" class="absolute inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center px-3">
+          <div id="eventBannerBox" class="px-6 py-4 rounded-2xl bg-slate-950/95 backdrop-blur-md border-2 border-cyan-400 shadow-[0_12px_36px_rgba(2,6,23,0.95),0_0_28px_rgba(34,211,238,0.65)] text-center">
+            <div id="eventBannerMain" class="font-arcade font-black text-2xl sm:text-3xl tracking-wider text-cyan-300">
+              YOU +1 PT!
+            </div>
+            <div id="eventBannerSub" class="text-sm sm:text-base font-black text-white mt-1">
+              17 は素数！ YOU に +1点！
+            </div>
+            <div id="eventBannerScore" class="mt-2 inline-block px-4 py-1 rounded-full bg-slate-900 border border-white/30 font-arcade font-black text-base sm:text-lg tracking-widest text-white">
+              1 - 0
+            </div>
+          </div>
+        </div>
+
+        <!-- PvP Mode Symmetric Dual Banners (2P Top Rotated 180deg / 1P Bottom Upright) -->
+        <div id="eventBannerPvpWrap" class="hidden absolute inset-0 flex flex-col justify-between py-14 sm:py-16 px-3">
+          <!-- 2P View (Rotated 180deg so 2P reads it upright) -->
+          <div class="flex justify-center rotate-180">
+            <div id="eventBannerBoxP2" class="px-5 py-3 rounded-2xl bg-slate-950/95 backdrop-blur-md border-2 border-pink-400 shadow-[0_10px_30px_rgba(2,6,23,0.95),0_0_24px_rgba(244,114,182,0.6)] text-center">
+              <div id="eventBannerMainP2" class="font-arcade font-black text-xl sm:text-2xl tracking-wider text-pink-300">
+                2P +1 PT!
+              </div>
+              <div id="eventBannerSubP2" class="text-xs sm:text-sm font-black text-white mt-1">
+                17 は素数！ 2P に +1点！
+              </div>
+              <div id="eventBannerScoreP2" class="mt-1.5 inline-block px-3.5 py-0.5 rounded-full bg-slate-900 border border-white/30 font-arcade font-black text-sm sm:text-base tracking-widest text-white">
+                2P 0 - 1 1P
+              </div>
+            </div>
+          </div>
+
+          <!-- 1P View (Upright) -->
+          <div class="flex justify-center">
+            <div id="eventBannerBoxP1" class="px-5 py-3 rounded-2xl bg-slate-950/95 backdrop-blur-md border-2 border-cyan-400 shadow-[0_10px_30px_rgba(2,6,23,0.95),0_0_24px_rgba(34,211,238,0.6)] text-center">
+              <div id="eventBannerMainP1" class="font-arcade font-black text-xl sm:text-2xl tracking-wider text-cyan-300">
+                1P +1 PT!
+              </div>
+              <div id="eventBannerSubP1" class="text-xs sm:text-sm font-black text-white mt-1">
+                17 は素数！ 1P に +1点！
+              </div>
+              <div id="eventBannerScoreP1" class="mt-1.5 inline-block px-3.5 py-0.5 rounded-full bg-slate-900 border border-white/30 font-arcade font-black text-sm sm:text-base tracking-widest text-white">
+                1P 1 - 0 2P
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COUNTDOWN OVERLAY -->
+      <div id="countdownOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center z-20 hidden">
+        <div id="countdownSingleBox" class="px-8 py-4 rounded-3xl bg-slate-950/80 border-2 border-cyan-400/70 shadow-[0_0_40px_rgba(34,211,238,0.5)]">
+          <span id="countdownText" class="font-arcade font-black text-6xl sm:text-7xl bg-gradient-to-b from-white via-cyan-200 to-cyan-400 bg-clip-text text-transparent drop-shadow-[0_4px_16px_rgba(34,211,238,0.6)]">
+            3
+          </span>
+        </div>
+        <div id="countdownPvpBox" class="hidden w-full h-full flex flex-col items-center justify-between py-24">
+          <div class="rotate-180 px-7 py-3 rounded-3xl bg-slate-950/85 border-2 border-pink-400/80 shadow-[0_0_30px_rgba(244,114,182,0.5)]">
+            <span id="countdownTextP2" class="font-arcade font-black text-5xl sm:text-6xl text-pink-300">3</span>
+          </div>
+          <div class="px-7 py-3 rounded-3xl bg-slate-950/85 border-2 border-cyan-400/80 shadow-[0_0_30px_rgba(34,211,238,0.5)]">
+            <span id="countdownTextP1" class="font-arcade font-black text-5xl sm:text-6xl text-cyan-300">3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- START SCREEN OVERLAY -->
+      <div id="startOverlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 sm:p-6 z-30 overflow-y-auto">
+        <div class="text-center mb-3 sm:mb-4">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-cyan-300 font-arcade text-[10px] sm:text-xs font-black tracking-[0.2em] mb-1.5 shadow-[0_0_12px_rgba(34,211,238,0.25)]">
+            <span class="w-1.5 h-1.5 bg-cyan-400 rotate-45"></span>
+            <span>ARCADE TABLE HOCKEY</span>
+            <span class="w-1.5 h-1.5 bg-pink-400 rotate-45"></span>
+          </div>
+          <h2 id="startTitle" class="font-arcade font-black text-3xl sm:text-4xl bg-gradient-to-r from-cyan-300 via-white to-pink-300 bg-clip-text text-transparent tracking-wider drop-shadow-[0_2px_12px_rgba(34,211,238,0.4)]">
+            PRIME HOCKEY
+          </h2>
+          <p id="startSubtitle" class="text-xs sm:text-sm font-bold text-slate-300 mt-1">
+            素数は自分の得点！素数以外を入れると相手に +1点！
+          </p>
+        </div>
+
+        <!-- 1. Rule Mode Selector -->
+        <div class="w-full max-w-[380px] sm:max-w-[420px] mb-2.5">
+          <div class="text-[11px] font-black text-cyan-300 tracking-wider mb-1 px-1">① ゲームルール</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnRulePrime" type="button" class="arcade-btn-push relative py-2.5 sm:py-3 px-3 rounded-2xl bg-gradient-to-br from-emerald-500/35 via-teal-600/25 to-slate-900 border-2 border-emerald-400 border-b-4 border-b-emerald-600 shadow-[0_0_18px_rgba(52,211,153,0.4)] text-left">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="font-arcade text-[9px] sm:text-[10px] font-black tracking-wider text-emerald-300">PRIME RULE</span>
+                <span id="dotRulePrime" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+              </div>
+              <div class="font-black text-sm sm:text-base text-white tracking-wide">素数ホッケー</div>
+            </button>
+            <button id="btnRuleNormal" type="button" class="arcade-btn-push relative py-2.5 sm:py-3 px-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border-2 border-slate-700/80 border-b-4 border-b-slate-950 text-left opacity-75 hover:opacity-100">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="font-arcade text-[9px] sm:text-[10px] font-black tracking-wider text-sky-300">CLASSIC</span>
+                <span id="dotRuleNormal" class="w-2 h-2 rounded-full bg-slate-600"></span>
+              </div>
+              <div class="font-black text-sm sm:text-base text-white tracking-wide">普通のホッケー</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Win Score Selector -->
+        <div class="w-full max-w-[380px] sm:max-w-[420px] mb-2.5">
+          <div class="text-[11px] font-black text-cyan-300 tracking-wider mb-1 px-1">② 勝利ポイント</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnWin5" type="button" class="arcade-btn-push relative py-2 sm:py-2.5 px-3 rounded-2xl bg-gradient-to-br from-cyan-500/35 via-blue-600/25 to-slate-900 border-2 border-cyan-400 border-b-4 border-b-cyan-600 shadow-[0_0_18px_rgba(34,211,238,0.4)] flex items-center justify-between">
+              <div class="text-left">
+                <div class="font-arcade text-[9px] font-black tracking-widest text-cyan-300">QUICK</div>
+                <div class="font-black text-sm sm:text-base text-white">5点マッチ</div>
+              </div>
+              <div class="font-arcade font-black text-xl sm:text-2xl text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">05</div>
+            </button>
+            <button id="btnWin10" type="button" class="arcade-btn-push relative py-2 sm:py-2.5 px-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border-2 border-slate-700/80 border-b-4 border-b-slate-950 flex items-center justify-between opacity-75 hover:opacity-100">
+              <div class="text-left">
+                <div class="font-arcade text-[9px] font-black tracking-widest text-amber-300">BATTLE</div>
+                <div class="font-black text-sm sm:text-base text-white">10点マッチ</div>
+              </div>
+              <div class="font-arcade font-black text-xl sm:text-2xl text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">10</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Opponent Mode Selector -->
+        <div class="w-full max-w-[380px] sm:max-w-[420px] mb-3.5">
+          <div class="text-[11px] font-black text-cyan-300 tracking-wider mb-1 px-1">③ 対戦モード</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnModeCpu" type="button" class="arcade-btn-push py-3 px-3.5 rounded-2xl bg-gradient-to-br from-cyan-500/35 to-blue-600/35 border-2 border-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.35)] text-left">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="font-arcade font-black text-sm sm:text-base text-cyan-300">VS CPU</span>
+                <span class="px-1.5 py-0.5 rounded bg-cyan-400/25 text-cyan-200 font-arcade text-[10px] font-black">1P</span>
+              </div>
+              <div class="text-[11px] sm:text-xs font-bold text-slate-200">CPUと白熱バトル</div>
+            </button>
+
+            <button id="btnModePvp" type="button" class="arcade-btn-push py-3 px-3.5 rounded-2xl bg-gradient-to-br from-pink-500/15 to-purple-600/15 hover:from-pink-500/25 hover:to-purple-600/25 border-2 border-pink-400/50 text-left">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="font-arcade font-black text-sm sm:text-base text-pink-300">VS 2P</span>
+                <span class="px-1.5 py-0.5 rounded bg-pink-400/25 text-pink-200 font-arcade text-[10px] font-black">2P</span>
+              </div>
+              <div class="text-[11px] sm:text-xs font-bold text-slate-200">1画面で対人戦</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- START ACTION BUTTON -->
+        <div id="startActionArea" class="w-full max-w-[380px] sm:max-w-[420px]">
+          <button id="btnStartGame" type="button" class="arcade-btn-push w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-emerald-300 via-emerald-400 to-emerald-500 hover:from-emerald-200 hover:to-emerald-400 border-2 border-white/90 border-b-4 border-b-emerald-800 text-slate-950 font-arcade font-black text-xl sm:text-2xl tracking-widest shadow-[0_0_28px_rgba(52,211,153,0.6)] flex items-center justify-center gap-2.5">
+            <span>START GAME</span>
+            <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- PAUSE OVERLAY -->
+      <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 z-30">
+        <div class="w-full max-w-[340px] rounded-3xl bg-slate-900/95 border-2 border-cyan-400/60 p-6 shadow-[0_0_32px_rgba(34,211,238,0.3)] text-center">
+          <div class="font-arcade font-black text-2xl sm:text-3xl text-cyan-300 tracking-widest mb-1">PAUSED</div>
+          <p class="text-xs font-bold text-slate-400 mb-5">試合を一時停止中</p>
+
+          <div class="flex flex-col gap-3">
+            <button id="btnResume" type="button" class="arcade-btn-push w-full py-3.5 rounded-2xl bg-gradient-to-b from-cyan-300 to-cyan-500 text-slate-950 font-black text-base sm:text-lg shadow-[0_0_18px_rgba(34,211,238,0.45)]">
+              ゲームを再開する
+            </button>
+            <button id="btnRestartFromPause" type="button" class="arcade-btn-push w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-base">
+              最初からやり直す
+            </button>
+            <button id="btnQuitToTitle" type="button" class="arcade-btn-push w-full py-3.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-pink-500/40 text-pink-300 font-black text-base">
+              タイトルへ戻る
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GAME OVER OVERLAY -->
+      <div id="gameoverOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 z-30">
+        <div class="w-full max-w-[360px] rounded-3xl bg-slate-900/95 border-2 border-cyan-400/70 p-6 shadow-[0_0_40px_rgba(34,211,238,0.35)] text-center animate-pop-in">
+          <div id="gameoverPvpTopMirror" class="hidden rotate-180 pb-4 mb-4 border-b border-slate-700/80">
+            <div class="inline-block px-3 py-0.5 rounded-full bg-pink-400/20 border border-pink-300/60 text-pink-300 font-arcade text-[11px] font-black tracking-widest mb-1">
+              MATCH FINISHED
+            </div>
+            <div id="gameoverTitleP2" class="font-arcade font-black text-2xl sm:text-3xl bg-gradient-to-r from-pink-300 via-white to-amber-300 bg-clip-text text-transparent mb-1">
+              2P WIN!
+            </div>
+            <div id="gameoverScoreTextP2" class="font-arcade font-black text-lg text-white">
+              2P 5 - 2 1P
+            </div>
+          </div>
+
+          <div id="gameoverBadge" class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-300 font-arcade text-xs font-black tracking-widest mb-2">
+            MATCH FINISHED
+          </div>
+          <h2 id="gameoverTitle" class="font-arcade font-black text-3xl sm:text-4xl bg-gradient-to-r from-cyan-300 via-white to-amber-300 bg-clip-text text-transparent mb-2">
+            1P WIN!
+          </h2>
+          <div id="gameoverScoreText" class="font-arcade font-black text-2xl sm:text-3xl text-white bg-slate-950/90 py-3 px-5 rounded-2xl border border-slate-700 mb-5">
+            5 - 2
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <button id="btnPlayAgain" type="button" class="arcade-btn-push w-full py-4 rounded-2xl bg-gradient-to-b from-emerald-300 to-emerald-500 text-slate-950 font-arcade font-black text-lg sm:text-xl tracking-wider shadow-[0_0_24px_rgba(52,211,153,0.5)]">
+              REMATCH
+            </button>
+            <button id="btnBackToTitle" type="button" class="arcade-btn-push w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-black text-base">
+              モード選択へ戻る
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RULES MODAL -->
+      <div id="rulesModal" class="hidden absolute inset-0 bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+        <div class="w-full max-w-[400px] max-h-[90%] overflow-y-auto rounded-3xl bg-slate-900 border-2 border-cyan-400/60 p-5 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+            <h3 class="font-arcade font-black text-lg text-cyan-300">HOW TO PLAY</h3>
+            <button id="btnCloseRules" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-black flex items-center justify-center">
+              ✕
+            </button>
+          </div>
+
+          <div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
+            <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/40">
+              <div class="font-black text-emerald-300 mb-1">■ 素数ホッケーのルール</div>
+              <ul class="space-y-1 text-slate-200">
+                <li>・<span id="ruleNumberSourceText" class="text-amber-300 font-black">パックやコート両サイドの数字</span>が<span class="text-emerald-300 font-black">素数（2, 3, 5, 7, 11...）</span>のとき、相手ゴールへ入れると <span class="text-cyan-300 font-black">自分に +1点</span>！</li>
+                <li>・<span class="text-rose-400 font-black">素数以外（1, 9, 15, 21, 27...）</span>を相手ゴールへ入れてしまうと <span class="text-rose-400 font-black">相手に +1点</span> 入ってしまうので注意！</li>
+                <li>・素数以外のパックは相手ゴールへ押し込まず、自分のゴールを守りつつ弾き返そう！</li>
+              </ul>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-cyan-500/10 border border-cyan-400/40">
+              <div class="font-black text-cyan-300 mb-1">■ 普通のホッケーのルール</div>
+              <p>数字なしの純粋なエアホッケー！相手ゴールにパックを打ち込めば <span class="text-cyan-300 font-black">+1点</span> です。</p>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700">
+              <div class="font-black text-amber-300 mb-1">■ 操作方法</div>
+              <p>マレット（円盤）をタッチ＆ドラッグ（PCはマウス移動またはWASD / 矢印キー）で操作！振り抜きながら当てると強力なスマッシュになります。</p>
+            </div>
+          </div>
+
+          <button id="btnCloseRulesBottom" type="button" class="arcade-btn-push w-full mt-4 py-3.5 rounded-2xl bg-cyan-400 text-slate-950 font-black text-base">
+            とじる
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    /**
+     * 素数ホッケー / PRIME HOCKEY
+     * 完全単一ファイル版（高精細スプライトキャッシュ・ダイレクト操作・Web Audio API搭載）
+     */
+
+    // ==========================================
+    // 1. COURT & PHYSICS CONSTANTS
+    // ==========================================
+    let VIRTUAL_W = 420;
+    const VIRTUAL_H = 720;
+    const WALL_MARGIN = 18;
+    let GOAL_WIDTH = Math.round(VIRTUAL_W * 0.44);
+    let GOAL_LEFT = (VIRTUAL_W - GOAL_WIDTH) / 2;
+    let GOAL_RIGHT = (VIRTUAL_W + GOAL_WIDTH) / 2;
+    const GOAL_POST_RADIUS = 7;
+
+    const MALLET_RADIUS = 30;
+    const PUCK_RADIUS = 27;
+    const PUCK_BASE_SPEED = 450;
+    const PUCK_MIN_HIT_SPEED = 390;
+    const PUCK_MAX_SPEED = 980;
+    const CORNER_CHAMFER = 46;
+
+    // ==========================================
+    // 2. DOM REFERENCES
+    // ==========================================
+    const dom = {
+      headerTitle: document.getElementById('headerTitle'),
+      headerRuleBadge: document.getElementById('headerRuleBadge'),
+      headerTargetBadge: document.getElementById('headerTargetBadge'),
+      hudScoreP1: document.getElementById('hudScoreP1'),
+      hudScoreP2: document.getElementById('hudScoreP2'),
+
+      btnHint: document.getElementById('btnHint'),
+      hintDot: document.getElementById('hintDot'),
+      btnSound: document.getElementById('btnSound'),
+      iconSoundOn: document.getElementById('iconSoundOn'),
+      iconSoundOff: document.getElementById('iconSoundOff'),
+      btnRules: document.getElementById('btnRules'),
+      btnPause: document.getElementById('btnPause'),
+
+      arenaContainer: document.getElementById('arenaContainer'),
+      canvas: document.getElementById('gameCanvas'),
+
+      eventBanner: document.getElementById('eventBanner'),
+      eventBannerSingleWrap: document.getElementById('eventBannerSingleWrap'),
+      eventBannerBox: document.getElementById('eventBannerBox'),
+      eventBannerMain: document.getElementById('eventBannerMain'),
+      eventBannerSub: document.getElementById('eventBannerSub'),
+      eventBannerScore: document.getElementById('eventBannerScore'),
+
+      eventBannerPvpWrap: document.getElementById('eventBannerPvpWrap'),
+      eventBannerBoxP2: document.getElementById('eventBannerBoxP2'),
+      eventBannerMainP2: document.getElementById('eventBannerMainP2'),
+      eventBannerSubP2: document.getElementById('eventBannerSubP2'),
+      eventBannerScoreP2: document.getElementById('eventBannerScoreP2'),
+      eventBannerBoxP1: document.getElementById('eventBannerBoxP1'),
+      eventBannerMainP1: document.getElementById('eventBannerMainP1'),
+      eventBannerSubP1: document.getElementById('eventBannerSubP1'),
+      eventBannerScoreP1: document.getElementById('eventBannerScoreP1'),
+
+      countdownOverlay: document.getElementById('countdownOverlay'),
+      countdownSingleBox: document.getElementById('countdownSingleBox'),
+      countdownText: document.getElementById('countdownText'),
+      countdownPvpBox: document.getElementById('countdownPvpBox'),
+      countdownTextP2: document.getElementById('countdownTextP2'),
+      countdownTextP1: document.getElementById('countdownTextP1'),
+
+      startOverlay: document.getElementById('startOverlay'),
+      startTitle: document.getElementById('startTitle'),
+      startSubtitle: document.getElementById('startSubtitle'),
+      btnRulePrime: document.getElementById('btnRulePrime'),
+      dotRulePrime: document.getElementById('dotRulePrime'),
+      btnRuleNormal: document.getElementById('btnRuleNormal'),
+      dotRuleNormal: document.getElementById('dotRuleNormal'),
+      btnWin5: document.getElementById('btnWin5'),
+      btnWin10: document.getElementById('btnWin10'),
+      btnModeCpu: document.getElementById('btnModeCpu'),
+      btnModePvp: document.getElementById('btnModePvp'),
+      btnStartGame: document.getElementById('btnStartGame'),
+
+      pauseOverlay: document.getElementById('pauseOverlay'),
+      btnResume: document.getElementById('btnResume'),
+      btnRestartFromPause: document.getElementById('btnRestartFromPause'),
+      btnQuitToTitle: document.getElementById('btnQuitToTitle'),
+
+      gameoverOverlay: document.getElementById('gameoverOverlay'),
+      gameoverPvpTopMirror: document.getElementById('gameoverPvpTopMirror'),
+      gameoverTitleP2: document.getElementById('gameoverTitleP2'),
+      gameoverScoreTextP2: document.getElementById('gameoverScoreTextP2'),
+      gameoverBadge: document.getElementById('gameoverBadge'),
+      gameoverTitle: document.getElementById('gameoverTitle'),
+      gameoverScoreText: document.getElementById('gameoverScoreText'),
+      btnPlayAgain: document.getElementById('btnPlayAgain'),
+      btnBackToTitle: document.getElementById('btnBackToTitle'),
+
+      rulesModal: document.getElementById('rulesModal'),
+      btnCloseRules: document.getElementById('btnCloseRules'),
+      btnCloseRulesBottom: document.getElementById('btnCloseRulesBottom'),
+      ruleNumberSourceText: document.getElementById('ruleNumberSourceText')
+    };
+
+    const ctx = dom.canvas.getContext('2d', { alpha: false });
+
+    // ==========================================
+    // 3. NUMBER GENERATOR (1..999 ending in 1,3,7,9; 55% prime)
+    // ==========================================
+    function checkIsPrime(n) {
+      if (n < 2) return false;
+      if (n === 2) return true;
+      if (n % 2 === 0) return false;
+      for (let d = 3; d * d <= n; d += 2) {
+        if (n % d === 0) return false;
+      }
+      return true;
+    }
+
+    function getSmallestFactor(n) {
+      if (n < 2) return null;
+      if (n % 2 === 0) return 2;
+      for (let d = 3; d * d <= n; d += 2) {
+        if (n % d === 0) return d;
+      }
+      return n;
+    }
+
+    const PRIME_POOL = [];
+    const COMPOSITE_POOL = [];
+    for (let n = 1; n <= 999; n++) {
+      const last = n % 10;
+      if (last === 1 || last === 3 || last === 7 || last === 9) {
+        if (checkIsPrime(n)) {
+          PRIME_POOL.push(n);
+        } else {
+          COMPOSITE_POOL.push(n);
+        }
+      }
+    }
+
+    function pickNextNumber(prevNum) {
+      const wantPrime = Math.random() < 0.55;
+      const pool = wantPrime ? PRIME_POOL : COMPOSITE_POOL;
+      let candidate = pool[Math.floor(Math.random() * pool.length)];
+      for (let tries = 0; tries < 6 && candidate === prevNum; tries++) {
+        candidate = pool[Math.floor(Math.random() * pool.length)];
+      }
+      return candidate;
+    }
+
+    // ==========================================
+    // 4. GAME STATE & ENTITIES
+    // ==========================================
+    const state = {
+      ruleMode: 'prime',       // 'prime' | 'normal'
+      opponentMode: 'cpu',     // 'cpu' | 'pvp'
+      winScore: 5,             // 5 | 10
+      hintEnabled: false,
+      soundEnabled: true,
+
+      phase: 'title',          // 'title' | 'countdown' | 'playing' | 'goal_pause' | 'paused' | 'gameover'
+      pausedFromPhase: 'playing',
+
+      scoreP1: 0,
+      scoreP2: 0,
+      nextServeTarget: 'p1',   // 'p1' | 'p2'
+
+      countdownTimer: 0,
+      countdownLastInt: 0,
+      goalPauseTimer: 0,
+
+      screenShake: 0,
+      goalEffectSide: 'top',
+      goalEffectColor: '#22d3ee',
+      goalEffectTimer: 0,
+      goalEffectDuration: 0.65,
+      scorePopSide: 'p1',
+      scorePopTimer: 0,
+      edgeStuckTimer: 0,
+      wallPinTimer: 0,
+      cpuContactTimer: 0
+    };
+
+    const puck = {
+      x: VIRTUAL_W / 2,
+      y: VIRTUAL_H / 2,
+      vx: 0,
+      vy: 0,
+      radius: PUCK_RADIUS,
+      number: 7,
+      isPrime: true,
+      lastTouchedBy: null,
+      trail: []
+    };
+
+    const malletP1 = {
+      x: VIRTUAL_W / 2,
+      y: VIRTUAL_H - 115,
+      vx: 0,
+      vy: 0,
+      prevX: VIRTUAL_W / 2,
+      prevY: VIRTUAL_H - 115,
+      targetX: VIRTUAL_W / 2,
+      targetY: VIRTUAL_H - 115,
+      radius: MALLET_RADIUS,
+      pointerId: null
+    };
+
+    const malletP2 = {
+      x: VIRTUAL_W / 2,
+      y: 115,
+      vx: 0,
+      vy: 0,
+      prevX: VIRTUAL_W / 2,
+      prevY: 115,
+      targetX: VIRTUAL_W / 2,
+      targetY: 115,
+      radius: MALLET_RADIUS,
+      pointerId: null
+    };
+
+    const keysDown = new Set();
+    const particles = [];
+    const rings = [];
+
+    let renderDpr = 1;
+    let courtCacheCanvas = null;
+    let puckCacheCanvas = null;
+    let malletP1Cache = null;
+    let malletP2Cache = null;
+
+    // ==========================================
+    // 5. WEB AUDIO API ARCADE SOUND ENGINE
+    // ==========================================
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) audioCtx = new AudioCtx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (_) {}
+      return audioCtx;
+    }
+
+    function playTone(freq, endFreq, duration, type = 'sine', gainVal = 0.14, delay = 0) {
+      if (!state.soundEnabled) return;
+      const ctxAudio = ensureAudioContext();
+      if (!ctxAudio) return;
+
+      try {
+        const now = ctxAudio.currentTime + delay;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq && endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (_) {}
+    }
+
+    function playNoise(duration, filterFreq = 1800, gainVal = 0.12, delay = 0) {
+      if (!state.soundEnabled) return;
+      const ctxAudio = ensureAudioContext();
+      if (!ctxAudio) return;
+
+      try {
+        const now = ctxAudio.currentTime + delay;
+        const sampleCount = Math.max(1, Math.floor(ctxAudio.sampleRate * duration));
+        const buffer = ctxAudio.createBuffer(1, sampleCount, ctxAudio.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.35));
+        }
+
+        const src = ctxAudio.createBufferSource();
+        src.buffer = buffer;
+
+        const filter = ctxAudio.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(filterFreq, now);
+        filter.Q.setValueAtTime(1.4, now);
+
+        const gain = ctxAudio.createGain();
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctxAudio.destination);
+        src.start(now);
+      } catch (_) {}
+    }
+
+    function playHitSound(speedRatio = 0.5, isSmash = false) {
+      const pitchBoost = 1 + Math.min(0.6, speedRatio * 0.45);
+      playNoise(0.055, isSmash ? 2600 : 1900, isSmash ? 0.2 : 0.12);
+      playTone(190 * pitchBoost, 68, 0.09, 'triangle', isSmash ? 0.22 : 0.15);
+      if (isSmash) {
+        playTone(760, 1480, 0.14, 'sine', 0.13);
+        playTone(1140, 1980, 0.16, 'triangle', 0.09, 0.02);
+      }
+    }
+
+    function playWallSound() {
+      playNoise(0.035, 1400, 0.07);
+      playTone(310, 145, 0.065, 'sine', 0.11);
+    }
+
+    function playCountdownSound(val) {
+      if (val === 'GO') {
+        playTone(523.25, 523.25, 0.11, 'square', 0.11, 0);
+        playTone(659.25, 659.25, 0.11, 'square', 0.11, 0.06);
+        playTone(783.99, 783.99, 0.12, 'square', 0.11, 0.12);
+        playTone(1046.5, 1174.66, 0.24, 'triangle', 0.16, 0.18);
+      } else {
+        playTone(440, 440, 0.13, 'triangle', 0.14, 0);
+        playTone(880, 880, 0.09, 'sine', 0.07, 0.02);
+      }
+    }
+
+    function playGoalSound(isP1Point) {
+      playNoise(0.28, 1200, 0.22, 0);
+      playTone(130, 42, 0.34, 'sawtooth', 0.18, 0);
+      if (isP1Point || state.opponentMode === 'pvp') {
+        playTone(523.25, 523.25, 0.11, 'triangle', 0.15, 0.04);
+        playTone(659.25, 659.25, 0.11, 'triangle', 0.15, 0.12);
+        playTone(783.99, 783.99, 0.12, 'triangle', 0.15, 0.20);
+        playTone(1046.5, 1046.5, 0.32, 'triangle', 0.18, 0.28);
+      } else {
+        playTone(220, 185, 0.22, 'sawtooth', 0.14, 0.05);
+        playTone(164.81, 130.81, 0.34, 'sawtooth', 0.14, 0.22);
+      }
+    }
+
+    function playWinSound(p1Won) {
+      if (p1Won || state.opponentMode === 'pvp') {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const times = [0, 0.1, 0.2, 0.32, 0.48, 0.6];
+        notes.forEach((f, i) => {
+          playTone(f, f, i === notes.length - 1 ? 0.42 : 0.12, 'triangle', 0.16, times[i]);
+        });
+      } else {
+        playTone(392, 349.23, 0.2, 'triangle', 0.14, 0);
+        playTone(329.63, 293.66, 0.22, 'triangle', 0.14, 0.2);
+        playTone(261.63, 196.0, 0.45, 'sawtooth', 0.13, 0.4);
+      }
+    }
+
+    function playUiSound(type = 'select') {
+      if (type === 'start') {
+        playTone(440, 660, 0.09, 'triangle', 0.13, 0);
+        playTone(660, 990, 0.15, 'triangle', 0.15, 0.07);
+      } else if (type === 'pause') {
+        playTone(520, 340, 0.11, 'sine', 0.12, 0);
+      } else {
+        playTone(680, 860, 0.065, 'sine', 0.1, 0);
+      }
+    }
+
+    // ==========================================
+    // 6. HIGH-DPI OFFSCREEN SPRITE CACHES
+    // ==========================================
+    function buildCourtCache() {
+      const c = document.createElement('canvas');
+      c.width = Math.round(VIRTUAL_W * renderDpr);
+      c.height = Math.round(VIRTUAL_H * renderDpr);
+      const g = c.getContext('2d');
+      g.scale(renderDpr, renderDpr);
+
+      // Base ice surface
+      const bgGrad = g.createLinearGradient(0, 0, 0, VIRTUAL_H);
+      bgGrad.addColorStop(0, '#091226');
+      bgGrad.addColorStop(0.5, '#071329');
+      bgGrad.addColorStop(1, '#06152b');
+      g.fillStyle = bgGrad;
+      g.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      // Top & Bottom territory subtle tints
+      const topTint = g.createLinearGradient(0, WALL_MARGIN, 0, VIRTUAL_H / 2);
+      topTint.addColorStop(0, 'rgba(244, 114, 182, 0.11)');
+      topTint.addColorStop(1, 'rgba(244, 114, 182, 0.0)');
+      g.fillStyle = topTint;
+      g.fillRect(WALL_MARGIN, WALL_MARGIN, VIRTUAL_W - WALL_MARGIN * 2, VIRTUAL_H / 2 - WALL_MARGIN);
+
+      const botTint = g.createLinearGradient(0, VIRTUAL_H / 2, 0, VIRTUAL_H - WALL_MARGIN);
+      botTint.addColorStop(0, 'rgba(34, 211, 238, 0.0)');
+      botTint.addColorStop(1, 'rgba(34, 211, 238, 0.11)');
+      g.fillStyle = botTint;
+      g.fillRect(WALL_MARGIN, VIRTUAL_H / 2, VIRTUAL_W - WALL_MARGIN * 2, VIRTUAL_H / 2 - WALL_MARGIN);
+
+      // Subtle ice grid dots
+      g.fillStyle = 'rgba(148, 163, 184, 0.08)';
+      for (let gx = WALL_MARGIN + 24; gx < VIRTUAL_W - WALL_MARGIN; gx += 32) {
+        for (let gy = WALL_MARGIN + 24; gy < VIRTUAL_H - WALL_MARGIN; gy += 32) {
+          g.fillRect(gx - 1, gy - 1, 2, 2);
+        }
+      }
+
+      // Center line
+      g.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(WALL_MARGIN + 4, VIRTUAL_H / 2);
+      g.lineTo(VIRTUAL_W - WALL_MARGIN - 4, VIRTUAL_H / 2);
+      g.stroke();
+
+      // Center face-off circle
+      g.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(VIRTUAL_W / 2, VIRTUAL_H / 2, 64, 0, Math.PI * 2);
+      g.stroke();
+
+      g.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      g.beginPath();
+      g.arc(VIRTUAL_W / 2, VIRTUAL_H / 2, 6, 0, Math.PI * 2);
+      g.fill();
+
+      // Top & Bottom goal creases
+      g.strokeStyle = 'rgba(244, 114, 182, 0.42)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(VIRTUAL_W / 2, WALL_MARGIN, GOAL_WIDTH * 0.56, 0, Math.PI);
+      g.stroke();
+
+      g.strokeStyle = 'rgba(34, 211, 238, 0.42)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(VIRTUAL_W / 2, VIRTUAL_H - WALL_MARGIN, GOAL_WIDTH * 0.56, Math.PI, Math.PI * 2);
+      g.stroke();
+
+      // Goal pockets (dark recessed slots)
+      g.fillStyle = '#020617';
+      g.fillRect(GOAL_LEFT, 0, GOAL_WIDTH, WALL_MARGIN + 2);
+      g.fillRect(GOAL_LEFT, VIRTUAL_H - WALL_MARGIN - 2, GOAL_WIDTH, WALL_MARGIN + 2);
+
+      // Goal mouth neon bars
+      g.fillStyle = 'rgba(244, 114, 182, 0.85)';
+      g.fillRect(GOAL_LEFT, WALL_MARGIN - 4, GOAL_WIDTH, 4);
+      g.fillStyle = 'rgba(34, 211, 238, 0.85)';
+      g.fillRect(GOAL_LEFT, VIRTUAL_H - WALL_MARGIN, GOAL_WIDTH, 4);
+
+      // Outer border rails with chamfered corners
+      const L = WALL_MARGIN;
+      const R = VIRTUAL_W - WALL_MARGIN;
+      const T = WALL_MARGIN;
+      const B = VIRTUAL_H - WALL_MARGIN;
+      const C = CORNER_CHAMFER;
+
+      // Side rails
+      g.strokeStyle = '#38bdf8';
+      g.lineWidth = 4;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(L, T + C);
+      g.lineTo(L, B - C);
+      g.moveTo(R, T + C);
+      g.lineTo(R, B - C);
+      g.stroke();
+
+      // Top rails & chamfers (pink)
+      g.strokeStyle = '#f472b6';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(L, T + C);
+      g.lineTo(L + C, T);
+      g.lineTo(GOAL_LEFT, T);
+      g.moveTo(GOAL_RIGHT, T);
+      g.lineTo(R - C, T);
+      g.lineTo(R, T + C);
+      g.stroke();
+
+      // Bottom rails & chamfers (cyan)
+      g.strokeStyle = '#22d3ee';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(L, B - C);
+      g.lineTo(L + C, B);
+      g.lineTo(GOAL_LEFT, B);
+      g.moveTo(GOAL_RIGHT, B);
+      g.lineTo(R - C, B);
+      g.lineTo(R, B - C);
+      g.stroke();
+
+      // Goal posts
+      const posts = [
+        { x: GOAL_LEFT, y: T, col: '#f472b6' },
+        { x: GOAL_RIGHT, y: T, col: '#f472b6' },
+        { x: GOAL_LEFT, y: B, col: '#22d3ee' },
+        { x: GOAL_RIGHT, y: B, col: '#22d3ee' }
+      ];
+      posts.forEach(p => {
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(p.x, p.y, GOAL_POST_RADIUS, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = p.col;
+        g.lineWidth = 2.5;
+        g.stroke();
+      });
+
+      courtCacheCanvas = c;
+    }
+
+    function buildMalletSprite(outerCol, midCol, coreCol) {
+      const pad = 12;
+      const size = (MALLET_RADIUS + pad) * 2;
+      const c = document.createElement('canvas');
+      c.width = Math.round(size * renderDpr);
+      c.height = Math.round(size * renderDpr);
+      const g = c.getContext('2d');
+      g.scale(renderDpr, renderDpr);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = MALLET_RADIUS;
+
+      // Soft neon aura
+      const aura = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r + pad);
+      aura.addColorStop(0, outerCol + '66');
+      aura.addColorStop(1, outerCol + '00');
+      g.fillStyle = aura;
+      g.beginPath();
+      g.arc(cx, cy, r + pad, 0, Math.PI * 2);
+      g.fill();
+
+      // Outer bumper body
+      const bodyGrad = g.createRadialGradient(cx - r * 0.28, cy - r * 0.28, r * 0.1, cx, cy, r);
+      bodyGrad.addColorStop(0, '#ffffff');
+      bodyGrad.addColorStop(0.28, outerCol);
+      bodyGrad.addColorStop(0.82, midCol);
+      bodyGrad.addColorStop(1, '#0f172a');
+      g.fillStyle = bodyGrad;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+
+      // Metallic rim highlight
+      g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      g.stroke();
+
+      // Recessed inner ring
+      g.strokeStyle = 'rgba(2, 6, 23, 0.65)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+      g.stroke();
+
+      // Center grip knob
+      const knobGrad = g.createRadialGradient(cx - 4, cy - 4, 2, cx, cy, r * 0.44);
+      knobGrad.addColorStop(0, '#ffffff');
+      knobGrad.addColorStop(0.45, coreCol);
+      knobGrad.addColorStop(1, midCol);
+      g.fillStyle = knobGrad;
+      g.beginPath();
+      g.arc(cx, cy, r * 0.44, 0, Math.PI * 2);
+      g.fill();
+
+      return c;
+    }
+
+    function updateMalletCaches() {
+      malletP1Cache = buildMalletSprite('#22d3ee', '#0284c7', '#67e8f9');
+      malletP2Cache = buildMalletSprite('#f472b6', '#db2777', '#f9a8d4');
+    }
+
+    function updatePuckSpriteCache() {
+      const pad = 14;
+      const size = (PUCK_RADIUS + pad) * 2;
+      const c = document.createElement('canvas');
+      c.width = Math.round(size * renderDpr);
+      c.height = Math.round(size * renderDpr);
+      const g = c.getContext('2d');
+      g.scale(renderDpr, renderDpr);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = PUCK_RADIUS;
+
+      const rimHex = puck.lastTouchedBy === 'p1'
+        ? '#22d3ee'
+        : puck.lastTouchedBy === 'p2'
+          ? '#f472b6'
+          : '#fbbf24';
+
+      // Outer neon glow
+      const glow = g.createRadialGradient(cx, cy, r * 0.55, cx, cy, r + pad);
+      glow.addColorStop(0, rimHex + '77');
+      glow.addColorStop(1, rimHex + '00');
+      g.fillStyle = glow;
+      g.beginPath();
+      g.arc(cx, cy, r + pad, 0, Math.PI * 2);
+      g.fill();
+
+      // Beveled outer disc
+      const outerGrad = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+      outerGrad.addColorStop(0, '#ffffff');
+      outerGrad.addColorStop(0.35, rimHex);
+      outerGrad.addColorStop(1, '#0f172a');
+      g.fillStyle = outerGrad;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+
+      // Inner dark carbon core
+      g.fillStyle = '#050b18';
+      g.beginPath();
+      g.arc(cx, cy, r * 0.8, 0, Math.PI * 2);
+      g.fill();
+
+      // Inner neon accent ring (or hint indicator ring)
+      const innerRingCol = (state.ruleMode === 'prime' && state.hintEnabled)
+        ? (puck.isPrime ? '#34d399' : '#fb7185')
+        : rimHex;
+      g.strokeStyle = innerRingCol;
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.arc(cx, cy, r * 0.77, 0, Math.PI * 2);
+      g.stroke();
+
+      // Show number on puck only in VS CPU + Prime mode (hidden in PvP & Normal mode)
+      const showNumberOnPuck = state.ruleMode === 'prime' && state.opponentMode === 'cpu';
+      if (showNumberOnPuck) {
+        const numStr = String(puck.number);
+        const fontSize = numStr.length >= 3 ? 17 : numStr.length === 2 ? 21 : 24;
+        g.font = `900 ${fontSize}px 'Orbitron', sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#ffffff';
+        g.fillText(numStr, cx, cy + 1);
+      } else {
+        // Sleek geometric energy core emblem when no number is shown on puck
+        g.strokeStyle = rimHex + 'cc';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+        g.stroke();
+
+        g.fillStyle = rimHex;
+        g.beginPath();
+        g.arc(cx, cy, r * 0.18, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Top glass specular reflection
+      const gloss = g.createLinearGradient(cx, cy - r * 0.88, cx, cy);
+      gloss.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+      gloss.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+      g.fillStyle = gloss;
+      g.beginPath();
+      g.ellipse(cx, cy - r * 0.44, r * 0.58, r * 0.3, 0, 0, Math.PI * 2);
+      g.fill();
+
+      puckCacheCanvas = c;
+    }
+
+    // ==========================================
+    // 7. ENTITY RESET, INPUT & AI
+    // ==========================================
+    function resetMallets() {
+      malletP1.x = VIRTUAL_W / 2;
+      malletP1.y = VIRTUAL_H - 115;
+      malletP1.prevX = malletP1.x;
+      malletP1.prevY = malletP1.y;
+      malletP1.targetX = malletP1.x;
+      malletP1.targetY = malletP1.y;
+      malletP1.vx = 0;
+      malletP1.vy = 0;
+      malletP1.pointerId = null;
+
+      malletP2.x = VIRTUAL_W / 2;
+      malletP2.y = 115;
+      malletP2.prevX = malletP2.x;
+      malletP2.prevY = malletP2.y;
+      malletP2.targetX = malletP2.x;
+      malletP2.targetY = malletP2.y;
+      malletP2.vx = 0;
+      malletP2.vy = 0;
+      malletP2.pointerId = null;
+    }
+
+    function resetPuck(serveTo = 'p1') {
+      puck.x = VIRTUAL_W / 2;
+      puck.y = VIRTUAL_H / 2;
+      puck.number = pickNextNumber(puck.number);
+      puck.isPrime = checkIsPrime(puck.number);
+      puck.lastTouchedBy = null;
+      puck.trail = [];
+      state.edgeStuckTimer = 0;
+      state.wallPinTimer = 0;
+      state.cpuContactTimer = 0;
+
+      const angleSpread = (Math.random() - 0.5) * 0.85;
+      const dirY = serveTo === 'p1' ? 1 : -1;
+      const serveSpeed = PUCK_BASE_SPEED * 0.92;
+      puck.vx = Math.sin(angleSpread) * serveSpeed;
+      puck.vy = Math.cos(angleSpread) * serveSpeed * dirY;
+
+      updatePuckSpriteCache();
+    }
+
+    function clampMalletPosition(m, isTop) {
+      const minX = WALL_MARGIN + m.radius;
+      const maxX = VIRTUAL_W - WALL_MARGIN - m.radius;
+      const minY = isTop ? (WALL_MARGIN + m.radius) : (VIRTUAL_H / 2 + m.radius);
+      const maxY = isTop ? (VIRTUAL_H / 2 - m.radius) : (VIRTUAL_H - WALL_MARGIN - m.radius);
+
+      m.x = Math.max(minX, Math.min(maxX, m.x));
+      m.y = Math.max(minY, Math.min(maxY, m.y));
+
+      // Keep mallet clear of the 4 chamfered corners
+      const corners = [
+        { x: WALL_MARGIN, y: WALL_MARGIN, nx: 1, ny: 1 },
+        { x: VIRTUAL_W - WALL_MARGIN, y: WALL_MARGIN, nx: -1, ny: 1 },
+        { x: WALL_MARGIN, y: VIRTUAL_H - WALL_MARGIN, nx: 1, ny: -1 },
+        { x: VIRTUAL_W - WALL_MARGIN, y: VIRTUAL_H - WALL_MARGIN, nx: -1, ny: -1 }
+      ];
+      const invSqrt2 = Math.SQRT1_2;
+      const chamferDist = CORNER_CHAMFER * invSqrt2;
+
+      for (let i = 0; i < corners.length; i++) {
+        const c = corners[i];
+        const nx = c.nx * invSqrt2;
+        const ny = c.ny * invSqrt2;
+        const dist = (m.x - c.x) * nx + (m.y - c.y) * ny;
+        const minAllow = chamferDist + m.radius;
+        if (dist < minAllow) {
+          const push = minAllow - dist;
+          m.x += nx * push;
+          m.y += ny * push;
+        }
+      }
+    }
+
+    function updatePlayerInput(dt) {
+      const keySpeed = 680;
+      let kx1 = 0;
+      let ky1 = 0;
+      if (keysDown.has('ArrowLeft') || keysDown.has('KeyA')) kx1 -= 1;
+      if (keysDown.has('ArrowRight') || keysDown.has('KeyD')) kx1 += 1;
+      if (keysDown.has('ArrowUp') || keysDown.has('KeyW')) ky1 -= 1;
+      if (keysDown.has('ArrowDown') || keysDown.has('KeyS')) ky1 += 1;
+
+      if (kx1 !== 0 || ky1 !== 0) {
+        const len = Math.hypot(kx1, ky1);
+        malletP1.targetX += (kx1 / len) * keySpeed * dt;
+        malletP1.targetY += (ky1 / len) * keySpeed * dt;
+      }
+
+      // Direct 1:1 positioning with zero smoothing lag
+      malletP1.x = malletP1.targetX;
+      malletP1.y = malletP1.targetY;
+      clampMalletPosition(malletP1, false);
+      malletP1.targetX = malletP1.x;
+      malletP1.targetY = malletP1.y;
+
+      const rawVx1 = Math.max(-1600, Math.min(1600, (malletP1.x - malletP1.prevX) / dt));
+      const rawVy1 = Math.max(-1600, Math.min(1600, (malletP1.y - malletP1.prevY) / dt));
+      malletP1.vx = malletP1.vx * 0.2 + rawVx1 * 0.8;
+      malletP1.vy = malletP1.vy * 0.2 + rawVy1 * 0.8;
+
+      if (state.opponentMode === 'pvp') {
+        let kx2 = 0;
+        let ky2 = 0;
+        if (keysDown.has('KeyJ')) kx2 -= 1;
+        if (keysDown.has('KeyL')) kx2 += 1;
+        if (keysDown.has('KeyI')) ky2 -= 1;
+        if (keysDown.has('KeyK')) ky2 += 1;
+
+        if (kx2 !== 0 || ky2 !== 0) {
+          const len = Math.hypot(kx2, ky2);
+          malletP2.targetX += (kx2 / len) * keySpeed * dt;
+          malletP2.targetY += (ky2 / len) * keySpeed * dt;
+        }
+
+        malletP2.x = malletP2.targetX;
+        malletP2.y = malletP2.targetY;
+        clampMalletPosition(malletP2, true);
+        malletP2.targetX = malletP2.x;
+        malletP2.targetY = malletP2.y;
+
+        const rawVx2 = Math.max(-1600, Math.min(1600, (malletP2.x - malletP2.prevX) / dt));
+        const rawVy2 = Math.max(-1600, Math.min(1600, (malletP2.y - malletP2.prevY) / dt));
+        malletP2.vx = malletP2.vx * 0.2 + rawVx2 * 0.8;
+        malletP2.vy = malletP2.vy * 0.2 + rawVy2 * 0.8;
+      }
+    }
+
+    function updateCpuAI(dt) {
+      const m = malletP2;
+      m.prevX = m.x;
+      m.prevY = m.y;
+
+      const nearTopWall = puck.y < WALL_MARGIN + puck.radius + 46;
+      const nearSideWall = puck.x < WALL_MARGIN + puck.radius + 48 || puck.x > VIRTUAL_W - WALL_MARGIN - puck.radius - 48;
+      const trappedInTopCorner = nearTopWall && nearSideWall;
+      const puckBehindCpu = puck.y < m.y + 8 && puck.y < VIRTUAL_H * 0.42;
+
+      if (state.cpuContactTimer > 0.2 || state.wallPinTimer > 0.12 || trappedInTopCorner || puckBehindCpu) {
+        // Back off smoothly toward center so puck can escape freely
+        m.targetX = VIRTUAL_W / 2;
+        m.targetY = Math.min(VIRTUAL_H * 0.32, Math.max(WALL_MARGIN + 90, puck.y + 72));
+      } else if (puck.y < VIRTUAL_H * 0.56) {
+        const shouldAttack = state.ruleMode === 'normal' || puck.isPrime;
+        if (shouldAttack) {
+          // Position slightly behind puck to strike toward bottom goal
+          const aimOffsetX = (puck.x - VIRTUAL_W / 2) * 0.12;
+          m.targetX = puck.x + aimOffsetX;
+          m.targetY = Math.max(WALL_MARGIN + m.radius + 8, puck.y - 22);
+        } else {
+          // Composite number in Prime mode: guard goal center or deflect safely to sides
+          const inGoalLane = puck.x > GOAL_LEFT - 18 && puck.x < GOAL_RIGHT + 18;
+          if (inGoalLane && puck.vy < 0) {
+            m.targetX = puck.x + (puck.x < VIRTUAL_W / 2 ? -24 : 24);
+            m.targetY = WALL_MARGIN + m.radius + 26;
+          } else {
+            m.targetX = VIRTUAL_W / 2 + Math.sin(performance.now() * 0.003) * 35;
+            m.targetY = WALL_MARGIN + m.radius + 32;
+          }
+        }
+      } else {
+        // Puck is in player's half: track horizontally near defense line
+        m.targetX = VIRTUAL_W / 2 + (puck.x - VIRTUAL_W / 2) * 0.55;
+        m.targetY = WALL_MARGIN + m.radius + 44;
+      }
+
+      const maxCpuSpeed = 540;
+      const dx = m.targetX - m.x;
+      const dy = m.targetY - m.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.5) {
+        const step = Math.min(dist, maxCpuSpeed * dt);
+        m.x += (dx / dist) * step;
+        m.y += (dy / dist) * step;
+      }
+
+      clampMalletPosition(m, true);
+      m.vx = (m.x - m.prevX) / dt;
+      m.vy = (m.y - m.prevY) / dt;
+    }
+
+    // ==========================================
+    // 8. PHYSICS, COLLISIONS & EFFECTS
+    // ==========================================
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 260;
+        const life = 0.25 + Math.random() * 0.35;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 2.2 + Math.random() * 3.4,
+          color,
+          life,
+          maxLife: life
+        });
+      }
+    }
+
+    function spawnRing(x, y, color, maxR = 65) {
+      rings.push({
+        x,
+        y,
+        r: 8,
+        maxR,
+        color,
+        life: 0.28,
+        maxLife: 0.28
+      });
+    }
+
+    function updateEffects(dt) {
+      if (state.screenShake > 0) {
+        state.screenShake = Math.max(0, state.screenShake - dt * 36);
+      }
+      if (state.goalEffectTimer > 0) {
+        state.goalEffectTimer = Math.max(0, state.goalEffectTimer - dt);
+      }
+      if (state.scorePopTimer > 0) {
+        state.scorePopTimer = Math.max(0, state.scorePopTimer - dt);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= Math.pow(0.18, dt);
+        p.vy *= Math.pow(0.18, dt);
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        r.life -= dt;
+        const progress = 1 - Math.max(0, r.life / r.maxLife);
+        r.r = 8 + (r.maxR - 8) * progress;
+        if (r.life <= 0) rings.splice(i, 1);
+      }
+    }
+
+    function resolveGoalPostCollision(px, py) {
+      const dx = puck.x - px;
+      const dy = puck.y - py;
+      const minDist = puck.radius + GOAL_POST_RADIUS;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < minDist * minDist) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        puck.x = px + nx * (minDist + 0.5);
+        puck.y = py + ny * (minDist + 0.5);
+
+        const dot = puck.vx * nx + puck.vy * ny;
+        if (dot < 0) {
+          puck.vx -= 1.92 * dot * nx;
+          puck.vy -= 1.92 * dot * ny;
+        }
+        const spd = Math.hypot(puck.vx, puck.vy);
+        if (spd < 240) {
+          puck.vx = nx * 240;
+          puck.vy = ny * 240;
+        }
+        playWallSound();
+      }
+    }
+
+    function resolveCornerChamferCollisions(withEffects = true) {
+      const corners = [
+        { x: WALL_MARGIN, y: WALL_MARGIN, nx: 1, ny: 1, col: '#f472b6' },
+        { x: VIRTUAL_W - WALL_MARGIN, y: WALL_MARGIN, nx: -1, ny: 1, col: '#f472b6' },
+        { x: WALL_MARGIN, y: VIRTUAL_H - WALL_MARGIN, nx: 1, ny: -1, col: '#22d3ee' },
+        { x: VIRTUAL_W - WALL_MARGIN, y: VIRTUAL_H - WALL_MARGIN, nx: -1, ny: -1, col: '#22d3ee' }
+      ];
+      const invSqrt2 = Math.SQRT1_2;
+      const chamferDist = CORNER_CHAMFER * invSqrt2;
+
+      for (let i = 0; i < corners.length; i++) {
+        const c = corners[i];
+        const nx = c.nx * invSqrt2;
+        const ny = c.ny * invSqrt2;
+        const dist = (puck.x - c.x) * nx + (puck.y - c.y) * ny;
+        const minAllow = chamferDist + puck.radius;
+
+        if (dist < minAllow) {
+          puck.x += nx * (minAllow - dist + 0.5);
+          puck.y += ny * (minAllow - dist + 0.5);
+
+          const vn = puck.vx * nx + puck.vy * ny;
+          if (vn < 0) {
+            puck.vx -= 1.95 * vn * nx;
+            puck.vy -= 1.95 * vn * ny;
+            const outVn = puck.vx * nx + puck.vy * ny;
+            if (outVn < 230) {
+              puck.vx += nx * (230 - outVn);
+              puck.vy += ny * (230 - outVn);
+            }
+            if (withEffects) {
+              spawnRing(puck.x - nx * puck.radius, puck.y - ny * puck.radius, c.col, 42);
+              playWallSound();
+            }
+          }
+        }
+      }
+    }
+
+    function resolveMalletPuckCollision(m, who) {
+      const dx = puck.x - m.x;
+      const dy = puck.y - m.y;
+      const minDist = puck.radius + m.radius;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < minDist * minDist) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        // Separate puck from mallet
+        puck.x = m.x + nx * (minDist + 1);
+        puck.y = m.y + ny * (minDist + 1);
+
+        // Relative velocity along collision normal
+        const rvx = puck.vx - m.vx;
+        const rvy = puck.vy - m.vy;
+        const relNormal = rvx * nx + rvy * ny;
+
+        if (relNormal < 0) {
+          const restitution = 1.05;
+          puck.vx -= (1 + restitution) * relNormal * nx;
+          puck.vy -= (1 + restitution) * relNormal * ny;
+        }
+
+        // Transfer mallet swing momentum
+        const malletSpeed = Math.hypot(m.vx, m.vy);
+        puck.vx += m.vx * 0.42;
+        puck.vy += m.vy * 0.42;
+
+        // Clamp speed within playable range
+        let newSpeed = Math.hypot(puck.vx, puck.vy);
+        const targetMin = Math.max(PUCK_MIN_HIT_SPEED, malletSpeed * 0.9);
+        if (newSpeed < targetMin) {
+          const scale = targetMin / (newSpeed || 1);
+          if (newSpeed < 10) {
+            puck.vx = nx * targetMin;
+            puck.vy = ny * targetMin;
+          } else {
+            puck.vx *= scale;
+            puck.vy *= scale;
+          }
+          newSpeed = targetMin;
+        } else if (newSpeed > PUCK_MAX_SPEED) {
+          const scale = PUCK_MAX_SPEED / newSpeed;
+          puck.vx *= scale;
+          puck.vy *= scale;
+          newSpeed = PUCK_MAX_SPEED;
+        }
+
+        // Prevent wall-hugging: kick puck cleanly inward when struck along any rail or corner
+        const edgeMargin = 16;
+        const inwardKick = 245;
+        const inGoalSpan = puck.x > GOAL_LEFT && puck.x < GOAL_RIGHT;
+        if (puck.x <= WALL_MARGIN + puck.radius + edgeMargin) {
+          puck.x = Math.max(puck.x, WALL_MARGIN + puck.radius + 2);
+          if (puck.vx < inwardKick) puck.vx = inwardKick;
+        } else if (puck.x >= VIRTUAL_W - WALL_MARGIN - puck.radius - edgeMargin) {
+          puck.x = Math.min(puck.x, VIRTUAL_W - WALL_MARGIN - puck.radius - 2);
+          if (puck.vx > -inwardKick) puck.vx = -inwardKick;
+        }
+        if (!inGoalSpan) {
+          if (puck.y <= WALL_MARGIN + puck.radius + edgeMargin) {
+            puck.y = Math.max(puck.y, WALL_MARGIN + puck.radius + 2);
+            if (puck.vy < inwardKick) puck.vy = inwardKick;
+          } else if (puck.y >= VIRTUAL_H - WALL_MARGIN - puck.radius - edgeMargin) {
+            puck.y = Math.min(puck.y, VIRTUAL_H - WALL_MARGIN - puck.radius - 2);
+            if (puck.vy > -inwardKick) puck.vy = -inwardKick;
+          }
+        }
+
+        // Update puck color to last touching player
+        if (puck.lastTouchedBy !== who) {
+          puck.lastTouchedBy = who;
+          updatePuckSpriteCache();
+        }
+
+        const isSmash = malletSpeed > 420 || newSpeed > 720;
+        const hitCol = who === 'p1' ? '#22d3ee' : '#f472b6';
+        spawnParticles(puck.x - nx * puck.radius, puck.y - ny * puck.radius, hitCol, isSmash ? 18 : 10);
+        spawnRing(puck.x - nx * puck.radius, puck.y - ny * puck.radius, hitCol, isSmash ? 78 : 50);
+        if (isSmash) state.screenShake = Math.max(state.screenShake, 5.5);
+        playHitSound(newSpeed / PUCK_MAX_SPEED, isSmash);
+
+        return true;
+      }
+      return false;
+    }
+
+    function stepPhysics(dt) {
+      updatePlayerInput(dt);
+      if (state.opponentMode === 'cpu') {
+        updateCpuAI(dt);
+      }
+
+      const subSteps = 4;
+      const subDt = dt / subSteps;
+      let hitP1ThisFrame = false;
+      let hitCpuThisFrame = false;
+      const minWallBounce = 185;
+
+      const p1StartX = malletP1.prevX;
+      const p1StartY = malletP1.prevY;
+      let p1EndX = malletP1.x;
+      let p1EndY = malletP1.y;
+
+      const p2StartX = malletP2.prevX;
+      const p2StartY = malletP2.prevY;
+      let p2EndX = malletP2.x;
+      let p2EndY = malletP2.y;
+
+      for (let step = 0; step < subSteps; step++) {
+        const frac = (step + 1) / subSteps;
+        malletP1.x = p1StartX + (p1EndX - p1StartX) * frac;
+        malletP1.y = p1StartY + (p1EndY - p1StartY) * frac;
+        malletP2.x = p2StartX + (p2EndX - p2StartX) * frac;
+        malletP2.y = p2StartY + (p2EndY - p2StartY) * frac;
+
+        puck.x += puck.vx * subDt;
+        puck.y += puck.vy * subDt;
+
+        // Left & Right wall collisions (ensure healthy inward rebound so puck never hugs rails)
+        if (puck.x - puck.radius < WALL_MARGIN) {
+          puck.x = WALL_MARGIN + puck.radius;
+          puck.vx = Math.max(minWallBounce, Math.abs(puck.vx) * 0.96);
+          spawnRing(WALL_MARGIN, puck.y, '#38bdf8', 38);
+          playWallSound();
+        } else if (puck.x + puck.radius > VIRTUAL_W - WALL_MARGIN) {
+          puck.x = VIRTUAL_W - WALL_MARGIN - puck.radius;
+          puck.vx = -Math.max(minWallBounce, Math.abs(puck.vx) * 0.96);
+          spawnRing(VIRTUAL_W - WALL_MARGIN, puck.y, '#38bdf8', 38);
+          playWallSound();
+        }
+
+        // Goal post corner bumpers
+        resolveGoalPostCollision(GOAL_LEFT, WALL_MARGIN);
+        resolveGoalPostCollision(GOAL_RIGHT, WALL_MARGIN);
+        resolveGoalPostCollision(GOAL_LEFT, VIRTUAL_H - WALL_MARGIN);
+        resolveGoalPostCollision(GOAL_RIGHT, VIRTUAL_H - WALL_MARGIN);
+
+        // Angled corner bumpers so puck never gets trapped in the 4 corners
+        resolveCornerChamferCollisions(true);
+
+        // Top wall or top goal entry
+        const inGoalX = puck.x > GOAL_LEFT && puck.x < GOAL_RIGHT;
+        if (puck.y - puck.radius < WALL_MARGIN) {
+          if (inGoalX) {
+            if (puck.y < WALL_MARGIN - 6) {
+              handleGoalScored('top');
+              return;
+            }
+          } else {
+            puck.y = WALL_MARGIN + puck.radius;
+            puck.vy = Math.max(minWallBounce, Math.abs(puck.vy) * 0.96);
+            spawnRing(puck.x, WALL_MARGIN, '#f472b6', 38);
+            playWallSound();
+          }
+        }
+
+        // Bottom wall or bottom goal entry
+        if (puck.y + puck.radius > VIRTUAL_H - WALL_MARGIN) {
+          if (inGoalX) {
+            if (puck.y > VIRTUAL_H - WALL_MARGIN + 6) {
+              handleGoalScored('bottom');
+              return;
+            }
+          } else {
+            puck.y = VIRTUAL_H - WALL_MARGIN - puck.radius;
+            puck.vy = -Math.max(minWallBounce, Math.abs(puck.vy) * 0.96);
+            spawnRing(puck.x, VIRTUAL_H - WALL_MARGIN, '#22d3ee', 38);
+            playWallSound();
+          }
+        }
+
+        // Mallet collisions
+        if (resolveMalletPuckCollision(malletP1, 'p1')) {
+          hitP1ThisFrame = true;
+        }
+        if (resolveMalletPuckCollision(malletP2, 'p2')) {
+          hitCpuThisFrame = true;
+        }
+
+        // Keep puck strictly inside walls and goal posts after mallet push (prevents wall clipping/jitter)
+        if (puck.x - puck.radius < WALL_MARGIN) {
+          puck.x = WALL_MARGIN + puck.radius;
+          if (puck.vx < 180) puck.vx = 180;
+        } else if (puck.x + puck.radius > VIRTUAL_W - WALL_MARGIN) {
+          puck.x = VIRTUAL_W - WALL_MARGIN - puck.radius;
+          if (puck.vx > -180) puck.vx = -180;
+        }
+
+        resolveGoalPostCollision(GOAL_LEFT, WALL_MARGIN);
+        resolveGoalPostCollision(GOAL_RIGHT, WALL_MARGIN);
+        resolveGoalPostCollision(GOAL_LEFT, VIRTUAL_H - WALL_MARGIN);
+        resolveGoalPostCollision(GOAL_RIGHT, VIRTUAL_H - WALL_MARGIN);
+        resolveCornerChamferCollisions(false);
+
+        const postInGoalX = puck.x > GOAL_LEFT && puck.x < GOAL_RIGHT;
+        if (!postInGoalX && puck.y - puck.radius < WALL_MARGIN) {
+          puck.y = WALL_MARGIN + puck.radius;
+          if (puck.vy < 180) puck.vy = 180;
+        } else if (!postInGoalX && puck.y + puck.radius > VIRTUAL_H - WALL_MARGIN) {
+          puck.y = VIRTUAL_H - WALL_MARGIN - puck.radius;
+          if (puck.vy > -180) puck.vy = -180;
+        }
+
+        // Resolve wall-mallet sandwich: if puck is pinned between wall and mallet, push mallet back out
+        [
+          { m: malletP1, isTop: false },
+          { m: malletP2, isTop: true }
+        ].forEach(({ m, isTop }) => {
+          const sdx = m.x - puck.x;
+          const sdy = m.y - puck.y;
+          const sMinDist = puck.radius + m.radius;
+          const sDistSq = sdx * sdx + sdy * sdy;
+          if (sDistSq < sMinDist * sMinDist) {
+            const sDist = Math.sqrt(sDistSq) || 0.001;
+            const pushOut = sMinDist - sDist + 1.5;
+            m.x += (sdx / sDist) * pushOut;
+            m.y += (sdy / sDist) * pushOut;
+            clampMalletPosition(m, isTop);
+            if (m === malletP1) {
+              p1EndX = m.x;
+              p1EndY = m.y;
+            } else {
+              p2EndX = m.x;
+              p2EndY = m.y;
+            }
+          }
+        });
+      }
+
+      malletP1.x = p1EndX;
+      malletP1.y = p1EndY;
+      malletP1.prevX = malletP1.x;
+      malletP1.prevY = malletP1.y;
+
+      malletP2.x = p2EndX;
+      malletP2.y = p2EndY;
+      malletP2.prevX = malletP2.x;
+      malletP2.prevY = malletP2.y;
+
+      if (hitCpuThisFrame) {
+        state.cpuContactTimer += dt;
+      } else {
+        state.cpuContactTimer = Math.max(0, state.cpuContactTimer - dt * 2);
+      }
+
+      // Gentle ice friction above base speed
+      const speed = Math.hypot(puck.vx, puck.vy);
+      if (speed > PUCK_BASE_SPEED) {
+        const drag = Math.pow(0.92, dt);
+        puck.vx *= drag;
+        puck.vy *= drag;
+      }
+
+      // Record puck trail
+      puck.trail.push({ x: puck.x, y: puck.y });
+      if (puck.trail.length > 10) {
+        puck.trail.shift();
+      }
+
+      // Auto-release if puck is pinned against a wall/corner or hugs an edge
+      const nearLeftEdge = puck.x <= WALL_MARGIN + puck.radius + 14;
+      const nearRightEdge = puck.x >= VIRTUAL_W - WALL_MARGIN - puck.radius - 14;
+      const nearTopEdge = puck.y <= WALL_MARGIN + puck.radius + 14;
+      const nearBottomEdge = puck.y >= VIRTUAL_H - WALL_MARGIN - puck.radius - 14;
+      const nearSideEdge = nearLeftEdge || nearRightEdge;
+      const nearEndEdge = nearTopEdge || nearBottomEdge;
+      const nearCorner = nearSideEdge && nearEndEdge;
+      const currentSpeed = Math.hypot(puck.vx, puck.vy);
+      const huggingRail =
+        (nearSideEdge && Math.abs(puck.vx) < 130) ||
+        (nearEndEdge && Math.abs(puck.vy) < 130);
+
+      if ((nearSideEdge || nearEndEdge) && (hitP1ThisFrame || hitCpuThisFrame || nearCorner)) {
+        state.wallPinTimer += dt;
+      } else {
+        state.wallPinTimer = Math.max(0, state.wallPinTimer - dt * 3);
+      }
+
+      if (((nearSideEdge || nearEndEdge) && (currentSpeed < 260 || huggingRail)) || state.wallPinTimer > 0.16) {
+        state.edgeStuckTimer += dt;
+        if (state.edgeStuckTimer > 0.18 || state.wallPinTimer > 0.16) {
+          state.edgeStuckTimer = 0;
+          state.wallPinTimer = 0;
+          const toCenterX = VIRTUAL_W / 2 - puck.x;
+          const toCenterY = VIRTUAL_H / 2 - puck.y;
+          const cLen = Math.hypot(toCenterX, toCenterY) || 1;
+          const escapeSpeed = Math.max(360, currentSpeed * 0.9);
+          puck.vx = (toCenterX / cLen) * escapeSpeed;
+          puck.vy = (toCenterY / cLen) * escapeSpeed;
+        }
+      } else {
+        state.edgeStuckTimer = Math.max(0, state.edgeStuckTimer - dt * 2.5);
+      }
+    }
+
+    // ==========================================
+    // 9. SCORING & MATCH FLOW
+    // ==========================================
+    function handleGoalScored(goalSide) {
+      // Determine which player receives the point
+      let pointRecipient = 'p1'; // 'p1' | 'p2'
+      let subText = '';
+
+      if (state.ruleMode === 'normal') {
+        pointRecipient = goalSide === 'top' ? 'p1' : 'p2';
+        const scorerName = pointRecipient === 'p1'
+          ? (state.opponentMode === 'pvp' ? '1P' : 'YOU')
+          : (state.opponentMode === 'pvp' ? '2P' : 'CPU');
+        subText = `GOAL! ${scorerName} に +1点！`;
+      } else {
+        const isPrime = puck.isPrime;
+        if (goalSide === 'top') {
+          pointRecipient = isPrime ? 'p1' : 'p2';
+        } else {
+          pointRecipient = isPrime ? 'p2' : 'p1';
+        }
+        const recipientName = pointRecipient === 'p1'
+          ? (state.opponentMode === 'pvp' ? '1P' : 'YOU')
+          : (state.opponentMode === 'pvp' ? '2P' : 'CPU');
+        if (isPrime) {
+          subText = `${puck.number} は素数！ ${recipientName} に +1点！`;
+        } else {
+          const factor = getSmallestFactor(puck.number);
+          const factorInfo = factor ? `（${factor}で割れる）` : '';
+          subText = `${puck.number} は素数以外${factorInfo}！ ${recipientName} に +1点！`;
+        }
+      }
+
+      if (pointRecipient === 'p1') {
+        state.scoreP1 += 1;
+        state.nextServeTarget = 'p2';
+      } else {
+        state.scoreP2 += 1;
+        state.nextServeTarget = 'p1';
+      }
+
+      updateHud();
+
+      // Always color banner & goal flash by who received the point (1P=Cyan, 2P/CPU=Pink)
+      const isP1Point = pointRecipient === 'p1';
+      const pointColor = isP1Point ? '#22d3ee' : '#f472b6';
+
+      state.goalEffectSide = goalSide;
+      state.goalEffectColor = pointColor;
+      state.goalEffectTimer = state.goalEffectDuration;
+      state.scorePopSide = pointRecipient;
+      state.scorePopTimer = 0.45;
+      state.screenShake = 9;
+
+      spawnParticles(puck.x, goalSide === 'top' ? WALL_MARGIN : VIRTUAL_H - WALL_MARGIN, pointColor, 32);
+      spawnRing(puck.x, goalSide === 'top' ? WALL_MARGIN : VIRTUAL_H - WALL_MARGIN, pointColor, 110);
+      playGoalSound(isP1Point);
+
+      // Update & show score popup banner
+      showGoalBanner(isP1Point, subText);
+
+      // Check win condition
+      if (state.scoreP1 >= state.winScore || state.scoreP2 >= state.winScore) {
+        state.phase = 'goal_pause';
+        state.goalPauseTimer = 1.15;
+      } else {
+        state.phase = 'goal_pause';
+        state.goalPauseTimer = 1.25;
+      }
+    }
+
+    function showGoalBanner(isP1Point, subText) {
+      const isPvp = state.opponentMode === 'pvp';
+      const p1Label = isPvp ? '1P' : 'YOU';
+      const p2Label = isPvp ? '2P' : 'CPU';
+      const mainText = isP1Point ? `${p1Label} +1 PT!` : `${p2Label} +1 PT!`;
+
+      if (!isPvp) {
+        dom.eventBannerSingleWrap.classList.remove('hidden');
+        dom.eventBannerPvpWrap.classList.add('hidden');
+
+        dom.eventBannerMain.textContent = mainText;
+        dom.eventBannerMain.className = isP1Point
+          ? 'font-arcade font-black text-2xl sm:text-3xl tracking-wider text-cyan-300'
+          : 'font-arcade font-black text-2xl sm:text-3xl tracking-wider text-pink-300';
+
+        dom.eventBannerBox.className = isP1Point
+          ? 'px-6 py-4 rounded-2xl bg-slate-950/95 backdrop-blur-md border-2 border-cyan-400 shadow-[0_12px_36px_rgba(2,6,23,0.95),0_0_28px_rgba(34,211,238,0.65)] text-center animate-banner-burst'
+          : 'px-6 py-4 rounded-2xl bg-slate-950/95 backdrop-blur-md border-2 border-pink-400 shadow-[0_12px_36px_rgba(2,6,23,0.95),0_0_28px_rgba(244,114,182,0.65)] text-center animate-banner-burst';
+
+        dom.eventBannerSub.textContent = subText;
+        dom.eventBannerScore.textContent = `${state.scoreP1} - ${state.scoreP2}`;
+      } else {
+        dom.eventBannerSingleWrap.classList.add('hidden');
+        dom.eventBannerPvpWrap.classList.remove('hidden');
+
+        const borderClass = isP1Point
+          ? 'px-5 py-3 rounded-2xl bg-slate-950/95 backdrop-blur-md border-2 border-cyan-400 shadow-[0_10px_30px_rgba(2,6,23,0.95),0_0_24px_rgba(34,211,238,0.6)] text-center animate-banner-burst'
+          : 'px-5 py-3 rounded-2xl bg-slate-950/95 backdrop-blur-md border-2 border-pink-400 shadow-[0_10px_30px_rgba(2,6,23,0.95),0_0_24px_rgba(244,114,182,0.6)] text-center animate-banner-burst';
+
+        const titleClass = isP1Point
+          ? 'font-arcade font-black text-xl sm:text-2xl tracking-wider text-cyan-300'
+          : 'font-arcade font-black text-xl sm:text-2xl tracking-wider text-pink-300';
+
+        dom.eventBannerBoxP1.className = borderClass;
+        dom.eventBannerBoxP2.className = borderClass;
+        dom.eventBannerMainP1.className = titleClass;
+        dom.eventBannerMainP2.className = titleClass;
+
+        dom.eventBannerMainP1.textContent = mainText;
+        dom.eventBannerMainP2.textContent = mainText;
+        dom.eventBannerSubP1.textContent = subText;
+        dom.eventBannerSubP2.textContent = subText;
+        dom.eventBannerScoreP1.textContent = `1P ${state.scoreP1} - ${state.scoreP2} 2P`;
+        dom.eventBannerScoreP2.textContent = `2P ${state.scoreP2} - ${state.scoreP1} 1P`;
+      }
+
+      dom.eventBanner.classList.remove('opacity-0');
+      dom.eventBanner.classList.add('opacity-100');
+    }
+
+    function hideGoalBanner() {
+      dom.eventBanner.classList.remove('opacity-100');
+      dom.eventBanner.classList.add('opacity-0');
+    }
+
+    function startCountdown(serveTo) {
+      resetMallets();
+      resetPuck(serveTo);
+      state.phase = 'countdown';
+      state.countdownTimer = 2.1;
+      state.countdownLastInt = 4;
+
+      if (state.opponentMode === 'pvp') {
+        dom.countdownSingleBox.classList.add('hidden');
+        dom.countdownPvpBox.classList.remove('hidden');
+      } else {
+        dom.countdownPvpBox.classList.add('hidden');
+        dom.countdownSingleBox.classList.remove('hidden');
+      }
+      dom.countdownOverlay.classList.remove('hidden');
+    }
+
+    function startNewMatch() {
+      ensureAudioContext();
+      playUiSound('start');
+
+      state.scoreP1 = 0;
+      state.scoreP2 = 0;
+      state.nextServeTarget = Math.random() < 0.5 ? 'p1' : 'p2';
+      particles.length = 0;
+      rings.length = 0;
+
+      updateHud();
+      hideGoalBanner();
+      dom.startOverlay.classList.add('hidden');
+      dom.pauseOverlay.classList.add('hidden');
+      dom.gameoverOverlay.classList.add('hidden');
+
+      startCountdown(state.nextServeTarget);
+    }
+
+    function finishMatch() {
+      state.phase = 'gameover';
+      hideGoalBanner();
+      dom.countdownOverlay.classList.add('hidden');
+
+      const p1Won = state.scoreP1 >= state.winScore;
+      playWinSound(p1Won);
+
+      if (state.opponentMode === 'pvp') {
+        dom.gameoverPvpTopMirror.classList.remove('hidden');
+        dom.gameoverTitle.textContent = p1Won ? '1P WIN!' : '2P WIN!';
+        dom.gameoverScoreText.textContent = `1P ${state.scoreP1} - ${state.scoreP2} 2P`;
+        dom.gameoverTitleP2.textContent = p1Won ? '1P WIN!' : '2P WIN!';
+        dom.gameoverScoreTextP2.textContent = `2P ${state.scoreP2} - ${state.scoreP1} 1P`;
+      } else {
+        dom.gameoverPvpTopMirror.classList.add('hidden');
+        dom.gameoverTitle.textContent = p1Won ? 'YOU WIN!' : 'CPU WIN!';
+        dom.gameoverScoreText.textContent = `${state.scoreP1} - ${state.scoreP2}`;
+      }
+
+      dom.gameoverOverlay.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 10. MAIN CANVAS RENDERING
+    // ==========================================
+    function drawFloorWatermarks() {
+      const isPvp = state.opponentMode === 'pvp';
+      const labelTop = isPvp ? '2P' : 'CPU';
+      const labelBot = isPvp ? '1P' : 'YOU';
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Top player watermark (P2 / CPU)
+      const popP2 = state.scorePopSide === 'p2' && state.scorePopTimer > 0
+        ? 1 + Math.sin((state.scorePopTimer / 0.45) * Math.PI) * 0.16
+        : 1;
+      ctx.save();
+      ctx.translate(VIRTUAL_W / 2, VIRTUAL_H * 0.26);
+      ctx.scale(popP2, popP2);
+      ctx.font = "900 13px 'Orbitron', sans-serif";
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
+      ctx.fillText(labelTop, 0, -48);
+      ctx.font = "900 96px 'Orbitron', sans-serif";
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.16)';
+      ctx.fillText(String(state.scoreP2), 0, 8);
+      ctx.restore();
+
+      // Bottom player watermark (P1 / YOU)
+      const popP1 = state.scorePopSide === 'p1' && state.scorePopTimer > 0
+        ? 1 + Math.sin((state.scorePopTimer / 0.45) * Math.PI) * 0.16
+        : 1;
+      ctx.save();
+      ctx.translate(VIRTUAL_W / 2, VIRTUAL_H * 0.74);
+      ctx.scale(popP1, popP1);
+      ctx.font = "900 13px 'Orbitron', sans-serif";
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.24)';
+      ctx.fillText(labelBot, 0, -48);
+      ctx.font = "900 96px 'Orbitron', sans-serif";
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+      ctx.fillText(String(state.scoreP1), 0, 8);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawSideNumberBadges() {
+      if (state.ruleMode !== 'prime') return;
+
+      const isPvp = state.opponentMode === 'pvp';
+      const numStr = String(puck.number);
+      const isPrime = puck.isPrime;
+
+      // Larger, high-legibility side plates
+      const badgeW = isPvp ? 90 : 84;
+      const badgeH = isPvp ? 152 : 104;
+      const fontSize = isPvp
+        ? (numStr.length >= 3 ? 36 : numStr.length === 2 ? 42 : 46)
+        : (numStr.length >= 3 ? 28 : numStr.length === 2 ? 34 : 38);
+
+      const borderColor = state.hintEnabled
+        ? (isPrime ? '#34d399' : '#fb7185')
+        : '#38bdf8';
+
+      const sides = [
+        { x: WALL_MARGIN + badgeW / 2 + 4, rot: isPvp ? Math.PI / 2 : 0 },
+        { x: VIRTUAL_W - WALL_MARGIN - badgeW / 2 - 4, rot: isPvp ? -Math.PI / 2 : 0 }
+      ];
+
+      sides.forEach(side => {
+        ctx.save();
+        ctx.translate(side.x, VIRTUAL_H / 2);
+        if (side.rot !== 0) ctx.rotate(side.rot);
+
+        const w = isPvp ? badgeH : badgeW;
+        const h = isPvp ? badgeW : badgeH;
+
+        // High-contrast dark backing plate
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.94)';
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, 14);
+        ctx.fill();
+
+        // Subtle inner highlight border for crisp depth
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 11);
+        ctx.stroke();
+
+        // Outer neon border
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = isPvp ? 3.2 : 2.6;
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, 14);
+        ctx.stroke();
+
+        // Crisp outlined + pure white number text
+        const textY = state.hintEnabled ? -8 : 1;
+        ctx.font = `900 ${fontSize}px 'Orbitron', 'Inter', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 5;
+        ctx.strokeText(numStr, 0, textY);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(numStr, 0, textY);
+
+        // Optional hint label
+        if (state.hintEnabled) {
+          ctx.font = "900 11px 'Inter', sans-serif";
+          ctx.fillStyle = isPrime ? '#34d399' : '#fb7185';
+          ctx.fillText(isPrime ? '素数' : '素数以外', 0, h / 2 - 14);
+        }
+
+        ctx.restore();
+      });
+    }
+
+    function renderFrame() {
+      ctx.save();
+      ctx.scale(renderDpr, renderDpr);
+
+      // Screen shake on big hits / goals
+      if (state.screenShake > 0.1) {
+        const sx = (Math.random() - 0.5) * state.screenShake;
+        const sy = (Math.random() - 0.5) * state.screenShake;
+        ctx.translate(sx, sy);
+      }
+
+      // 1. Cached court background
+      if (courtCacheCanvas) {
+        ctx.drawImage(courtCacheCanvas, 0, 0, VIRTUAL_W, VIRTUAL_H);
+      } else {
+        ctx.fillStyle = '#061024';
+        ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+      }
+
+      // 2. Goal flash overlay
+      if (state.goalEffectTimer > 0) {
+        const alpha = (state.goalEffectTimer / state.goalEffectDuration) * 0.32;
+        ctx.fillStyle = state.goalEffectColor;
+        ctx.globalAlpha = alpha;
+        ctx.fillRect(WALL_MARGIN, WALL_MARGIN, VIRTUAL_W - WALL_MARGIN * 2, VIRTUAL_H - WALL_MARGIN * 2);
+        ctx.globalAlpha = 1;
+      }
+
+      // 3. Floor score watermark & side number plates
+      drawFloorWatermarks();
+      drawSideNumberBadges();
+
+      // 4. Puck motion trail
+      if (puck.trail.length > 1) {
+        const trailCol = puck.lastTouchedBy === 'p1'
+          ? '34, 211, 238'
+          : puck.lastTouchedBy === 'p2'
+            ? '244, 114, 182'
+            : '251, 191, 36';
+        for (let i = 0; i < puck.trail.length; i++) {
+          const t = puck.trail[i];
+          const ratio = (i + 1) / puck.trail.length;
+          ctx.fillStyle = `rgba(${trailCol}, ${ratio * 0.22})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, puck.radius * (0.45 + ratio * 0.45), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 5. Expanding impact rings & particles
+      for (let i = 0; i < rings.length; i++) {
+        const r = rings[i];
+        ctx.strokeStyle = r.color;
+        ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.75;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 6. Draw Puck sprite
+      if (puckCacheCanvas) {
+        const pSize = (PUCK_RADIUS + 14) * 2;
+        ctx.drawImage(puckCacheCanvas, puck.x - pSize / 2, puck.y - pSize / 2, pSize, pSize);
+      }
+
+      // 7. Draw Mallets
+      const mSize = (MALLET_RADIUS + 12) * 2;
+      if (malletP2Cache) {
+        ctx.drawImage(malletP2Cache, malletP2.x - mSize / 2, malletP2.y - mSize / 2, mSize, mSize);
+      }
+      if (malletP1Cache) {
+        ctx.drawImage(malletP1Cache, malletP1.x - mSize / 2, malletP1.y - mSize / 2, mSize, mSize);
+      }
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 11. MAIN ANIMATION LOOP
+    // ==========================================
+    let lastTimestamp = performance.now();
+
+    function gameLoop(now) {
+      const rawDt = (now - lastTimestamp) / 1000;
+      lastTimestamp = now;
+      const dt = Math.min(0.033, Math.max(0.001, rawDt));
+
+      if (state.phase === 'countdown') {
+        state.countdownTimer -= dt;
+        if (state.countdownTimer > 0.35) {
+          const ceilVal = Math.ceil(state.countdownTimer);
+          if (ceilVal !== state.countdownLastInt && ceilVal >= 1) {
+            state.countdownLastInt = ceilVal;
+            const label = String(ceilVal);
+            dom.countdownText.textContent = label;
+            dom.countdownTextP1.textContent = label;
+            dom.countdownTextP2.textContent = label;
+            playCountdownSound(ceilVal);
+          }
+        } else if (state.countdownLastInt !== 0) {
+          state.countdownLastInt = 0;
+          dom.countdownText.textContent = 'GO!';
+          dom.countdownTextP1.textContent = 'GO!';
+          dom.countdownTextP2.textContent = 'GO!';
+          playCountdownSound('GO');
+        }
+
+        if (state.countdownTimer <= 0) {
+          dom.countdownOverlay.classList.add('hidden');
+          state.phase = 'playing';
+        }
+      } else if (state.phase === 'playing') {
+        stepPhysics(dt);
+      } else {
+        malletP1.prevX = malletP1.x;
+        malletP1.prevY = malletP1.y;
+        malletP2.prevX = malletP2.x;
+        malletP2.prevY = malletP2.y;
+        if (state.phase === 'goal_pause') {
+          state.goalPauseTimer -= dt;
+          if (state.goalPauseTimer <= 0) {
+            hideGoalBanner();
+            if (state.scoreP1 >= state.winScore || state.scoreP2 >= state.winScore) {
+              finishMatch();
+            } else {
+              startCountdown(state.nextServeTarget);
+            }
+          }
+        }
+      }
+
+      if (state.phase !== 'paused') {
+        updateEffects(dt);
+      }
+
+      renderFrame();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==========================================
+    // 12. UI CONTROLS & EVENT LISTENERS
+    // ==========================================
+    function updateHud() {
+      dom.hudScoreP1.textContent = String(state.scoreP1);
+      dom.hudScoreP2.textContent = String(state.scoreP2);
+      dom.headerTargetBadge.textContent = `WIN: ${state.winScore}`;
+
+      if (state.ruleMode === 'prime') {
+        dom.headerRuleBadge.textContent = '素数';
+        dom.headerRuleBadge.className = 'px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-black text-[10px] shrink-0';
+        dom.headerTitle.textContent = 'PRIME HOCKEY';
+      } else {
+        dom.headerRuleBadge.textContent = '通常';
+        dom.headerRuleBadge.className = 'px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-300 font-black text-[10px] shrink-0';
+        dom.headerTitle.textContent = 'ARCADE HOCKEY';
+      }
+
+      dom.ruleNumberSourceText.textContent = state.opponentMode === 'pvp'
+        ? 'コート両サイドに表示された数字'
+        : 'パックやコート両サイドの数字';
+    }
+
+    function setRuleMode(mode) {
+      state.ruleMode = mode;
+      playUiSound('select');
+
+      if (mode === 'prime') {
+        dom.btnRulePrime.className = 'arcade-btn-push relative py-2.5 sm:py-3 px-3 rounded-2xl bg-gradient-to-br from-emerald-500/35 via-teal-600/25 to-slate-900 border-2 border-emerald-400 border-b-4 border-b-emerald-600 shadow-[0_0_18px_rgba(52,211,153,0.4)] text-left';
+        dom.dotRulePrime.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        dom.btnRuleNormal.className = 'arcade-btn-push relative py-2.5 sm:py-3 px-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border-2 border-slate-700/80 border-b-4 border-b-slate-950 text-left opacity-75 hover:opacity-100';
+        dom.dotRuleNormal.className = 'w-2 h-2 rounded-full bg-slate-600';
+        dom.startSubtitle.textContent = '素数は自分の得点！素数以外を入れると相手に +1点！';
+      } else {
+        dom.btnRuleNormal.className = 'arcade-btn-push relative py-2.5 sm:py-3 px-3 rounded-2xl bg-gradient-to-br from-sky-500/35 via-blue-600/25 to-slate-900 border-2 border-sky-400 border-b-4 border-b-sky-600 shadow-[0_0_18px_rgba(56,189,248,0.4)] text-left';
+        dom.dotRuleNormal.className = 'w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]';
+        dom.btnRulePrime.className = 'arcade-btn-push relative py-2.5 sm:py-3 px-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border-2 border-slate-700/80 border-b-4 border-b-slate-950 text-left opacity-75 hover:opacity-100';
+        dom.dotRulePrime.className = 'w-2 h-2 rounded-full bg-slate-600';
+        dom.startSubtitle.textContent = '相手ゴールにパックを打ち込んで先に目標点数を取ろう！';
+      }
+
+      updateHud();
+      updatePuckSpriteCache();
+    }
+
+    function setWinScore(score) {
+      state.winScore = score;
+      playUiSound('select');
+
+      if (score === 5) {
+        dom.btnWin5.className = 'arcade-btn-push relative py-2 sm:py-2.5 px-3 rounded-2xl bg-gradient-to-br from-cyan-500/35 via-blue-600/25 to-slate-900 border-2 border-cyan-400 border-b-4 border-b-cyan-600 shadow-[0_0_18px_rgba(34,211,238,0.4)] flex items-center justify-between';
+        dom.btnWin10.className = 'arcade-btn-push relative py-2 sm:py-2.5 px-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border-2 border-slate-700/80 border-b-4 border-b-slate-950 flex items-center justify-between opacity-75 hover:opacity-100';
+      } else {
+        dom.btnWin10.className = 'arcade-btn-push relative py-2 sm:py-2.5 px-3 rounded-2xl bg-gradient-to-br from-amber-500/35 via-orange-600/25 to-slate-900 border-2 border-amber-400 border-b-4 border-b-amber-600 shadow-[0_0_18px_rgba(251,191,36,0.4)] flex items-center justify-between';
+        dom.btnWin5.className = 'arcade-btn-push relative py-2 sm:py-2.5 px-3 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border-2 border-slate-700/80 border-b-4 border-b-slate-950 flex items-center justify-between opacity-75 hover:opacity-100';
+      }
+
+      updateHud();
+    }
+
+    function setOpponentMode(mode) {
+      state.opponentMode = mode;
+      playUiSound('select');
+
+      if (mode === 'cpu') {
+        dom.btnModeCpu.className = 'arcade-btn-push py-3 px-3.5 rounded-2xl bg-gradient-to-br from-cyan-500/35 to-blue-600/35 border-2 border-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.35)] text-left';
+        dom.btnModePvp.className = 'arcade-btn-push py-3 px-3.5 rounded-2xl bg-gradient-to-br from-pink-500/15 to-purple-600/15 hover:from-pink-500/25 hover:to-purple-600/25 border-2 border-pink-400/50 text-left';
+      } else {
+        dom.btnModePvp.className = 'arcade-btn-push py-3 px-3.5 rounded-2xl bg-gradient-to-br from-pink-500/35 to-purple-600/35 border-2 border-pink-300 shadow-[0_0_18px_rgba(244,114,182,0.35)] text-left';
+        dom.btnModeCpu.className = 'arcade-btn-push py-3 px-3.5 rounded-2xl bg-gradient-to-br from-cyan-500/15 to-blue-600/15 hover:from-cyan-500/25 hover:to-blue-600/25 border-2 border-cyan-400/50 text-left';
+      }
+
+      updateHud();
+      updatePuckSpriteCache();
+    }
+
+    function toggleHint() {
+      state.hintEnabled = !state.hintEnabled;
+      playUiSound('select');
+      if (state.hintEnabled) {
+        dom.btnHint.className = 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-emerald-500/20 border border-emerald-400 text-xs font-black text-emerald-300 flex items-center gap-1 transition active:scale-95';
+        dom.hintDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+      } else {
+        dom.btnHint.className = 'px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black text-slate-300 flex items-center gap-1 transition active:scale-95';
+        dom.hintDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+      }
+      updatePuckSpriteCache();
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      if (state.soundEnabled) {
+        dom.iconSoundOn.classList.remove('hidden');
+        dom.iconSoundOff.classList.add('hidden');
+        playUiSound('select');
+      } else {
+        dom.iconSoundOn.classList.add('hidden');
+        dom.iconSoundOff.classList.remove('hidden');
+      }
+    }
+
+    function pauseGame(showPauseMenu = true) {
+      if (state.phase === 'playing' || state.phase === 'countdown' || state.phase === 'goal_pause') {
+        state.pausedFromPhase = state.phase;
+        state.phase = 'paused';
+        if (showPauseMenu) {
+          playUiSound('pause');
+          dom.pauseOverlay.classList.remove('hidden');
+        }
+      }
+    }
+
+    function resumeGame() {
+      if (state.phase === 'paused') {
+        playUiSound('select');
+        dom.pauseOverlay.classList.add('hidden');
+        state.phase = state.pausedFromPhase || 'playing';
+      }
+    }
+
+    function returnToTitle() {
+      playUiSound('pause');
+      state.phase = 'title';
+      hideGoalBanner();
+      dom.countdownOverlay.classList.add('hidden');
+      dom.pauseOverlay.classList.add('hidden');
+      dom.gameoverOverlay.classList.add('hidden');
+      dom.startOverlay.classList.remove('hidden');
+    }
+
+    // Button bindings
+    dom.btnRulePrime.addEventListener('click', () => setRuleMode('prime'));
+    dom.btnRuleNormal.addEventListener('click', () => setRuleMode('normal'));
+    dom.btnWin5.addEventListener('click', () => setWinScore(5));
+    dom.btnWin10.addEventListener('click', () => setWinScore(10));
+    dom.btnModeCpu.addEventListener('click', () => setOpponentMode('cpu'));
+    dom.btnModePvp.addEventListener('click', () => setOpponentMode('pvp'));
+    dom.btnStartGame.addEventListener('click', startNewMatch);
+
+    dom.btnHint.addEventListener('click', toggleHint);
+    dom.btnSound.addEventListener('click', toggleSound);
+
+    dom.btnPause.addEventListener('click', () => {
+      if (state.phase === 'paused') {
+        resumeGame();
+      } else {
+        pauseGame(true);
+      }
+    });
+
+    dom.btnResume.addEventListener('click', resumeGame);
+    dom.btnRestartFromPause.addEventListener('click', startNewMatch);
+    dom.btnQuitToTitle.addEventListener('click', returnToTitle);
+
+    dom.btnPlayAgain.addEventListener('click', startNewMatch);
+    dom.btnBackToTitle.addEventListener('click', returnToTitle);
+
+    // Rules modal open/close (pauses active match & restores cleanly)
+    let rulesOpenedFromActive = false;
+    dom.btnRules.addEventListener('click', () => {
+      playUiSound('select');
+      if (state.phase === 'playing' || state.phase === 'countdown' || state.phase === 'goal_pause') {
+        rulesOpenedFromActive = true;
+        pauseGame(false);
+      } else {
+        rulesOpenedFromActive = false;
+      }
+      dom.rulesModal.classList.remove('hidden');
+    });
+
+    function closeRulesModal() {
+      playUiSound('select');
+      dom.rulesModal.classList.add('hidden');
+      if (rulesOpenedFromActive && state.phase === 'paused') {
+        rulesOpenedFromActive = false;
+        state.phase = state.pausedFromPhase || 'playing';
+      }
+    }
+
+    dom.btnCloseRules.addEventListener('click', closeRulesModal);
+    dom.btnCloseRulesBottom.addEventListener('click', closeRulesModal);
+
+    // Pointer / Touch controls on Canvas
+    function clientToVirtual(clientX, clientY) {
+      const rect = dom.canvas.getBoundingClientRect();
+      const vx = ((clientX - rect.left) / rect.width) * VIRTUAL_W;
+      const vy = ((clientY - rect.top) / rect.height) * VIRTUAL_H;
+      return { x: vx, y: vy };
+    }
+
+    function applyDirectMalletPos(m, isTop, x, y, snapPrev = false) {
+      m.targetX = x;
+      m.targetY = isTop
+        ? Math.min(VIRTUAL_H / 2 - MALLET_RADIUS, y)
+        : Math.max(VIRTUAL_H / 2 + MALLET_RADIUS, y);
+      m.x = m.targetX;
+      m.y = m.targetY;
+      clampMalletPosition(m, isTop);
+      m.targetX = m.x;
+      m.targetY = m.y;
+      if (snapPrev) {
+        m.prevX = m.x;
+        m.prevY = m.y;
+        m.vx = 0;
+        m.vy = 0;
+      }
+    }
+
+    dom.canvas.addEventListener('pointerdown', (e) => {
+      ensureAudioContext();
+      try {
+        dom.canvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
+
+      const pt = clientToVirtual(e.clientX, e.clientY);
+      if (state.opponentMode === 'cpu') {
+        malletP1.pointerId = e.pointerId;
+        applyDirectMalletPos(malletP1, false, pt.x, pt.y, true);
+      } else {
+        if (pt.y < VIRTUAL_H / 2) {
+          malletP2.pointerId = e.pointerId;
+          applyDirectMalletPos(malletP2, true, pt.x, pt.y, true);
+        } else {
+          malletP1.pointerId = e.pointerId;
+          applyDirectMalletPos(malletP1, false, pt.x, pt.y, true);
+        }
+      }
+    });
+
+    dom.canvas.addEventListener('pointermove', (e) => {
+      const events = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+      const latest = events && events.length > 0 ? events[events.length - 1] : e;
+      const pt = clientToVirtual(latest.clientX, latest.clientY);
+
+      if (state.opponentMode === 'cpu') {
+        if (malletP1.pointerId === e.pointerId || e.pointerType === 'mouse') {
+          applyDirectMalletPos(malletP1, false, pt.x, pt.y, false);
+        }
+      } else {
+        if (malletP1.pointerId === e.pointerId) {
+          applyDirectMalletPos(malletP1, false, pt.x, pt.y, false);
+        } else if (malletP2.pointerId === e.pointerId) {
+          applyDirectMalletPos(malletP2, true, pt.x, pt.y, false);
+        }
+      }
+    });
+
+    dom.canvas.addEventListener('pointermove', (e) => {
+      const pt = clientToVirtual(e.clientX, e.clientY);
+      if (state.opponentMode === 'cpu') {
+        if (malletP1.pointerId === e.pointerId || e.pointerType === 'mouse') {
+          malletP1.targetX = pt.x;
+          malletP1.targetY = Math.max(VIRTUAL_H / 2 + MALLET_RADIUS, pt.y);
+        }
+      } else {
+        if (malletP1.pointerId === e.pointerId) {
+          malletP1.targetX = pt.x;
+          malletP1.targetY = Math.max(VIRTUAL_H / 2 + MALLET_RADIUS, pt.y);
+        } else if (malletP2.pointerId === e.pointerId) {
+          malletP2.targetX = pt.x;
+          malletP2.targetY = Math.min(VIRTUAL_H / 2 - MALLET_RADIUS, pt.y);
+        }
+      }
+    });
+
+    function releasePointer(e) {
+      if (malletP1.pointerId === e.pointerId) malletP1.pointerId = null;
+      if (malletP2.pointerId === e.pointerId) malletP2.pointerId = null;
+      try {
+        if (dom.canvas.hasPointerCapture(e.pointerId)) {
+          dom.canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch (_) {}
+    }
+
+    dom.canvas.addEventListener('pointerup', releasePointer);
+    dom.canvas.addEventListener('pointercancel', releasePointer);
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      keysDown.add(e.code);
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (!dom.rulesModal.classList.contains('hidden')) {
+          closeRulesModal();
+        } else if (state.phase === 'paused') {
+          resumeGame();
+        } else {
+          pauseGame(true);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keysDown.delete(e.code);
+    });
+
+    // ==========================================
+    // 13. RESPONSIVE ARENA RESIZING & INIT
+    // ==========================================
+    function resizeArena() {
+      const parent = dom.arenaContainer.parentElement;
+      if (!parent) return;
+
+      const availW = Math.max(240, parent.clientWidth - 8);
+      const availH = Math.max(360, parent.clientHeight - 8);
+      const aspect = VIRTUAL_W / VIRTUAL_H;
+
+      let w = availW;
+      let h = w / aspect;
+      if (h > availH) {
+        h = availH;
+        w = h * aspect;
+      }
+
+      dom.arenaContainer.style.width = `${Math.floor(w)}px`;
+      dom.arenaContainer.style.height = `${Math.floor(h)}px`;
+
+      renderDpr = Math.min(window.devicePixelRatio || 1, 2);
+      dom.canvas.width = Math.round(VIRTUAL_W * renderDpr);
+      dom.canvas.height = Math.round(VIRTUAL_H * renderDpr);
+
+      buildCourtCache();
+      updateMalletCaches();
+      updatePuckSpriteCache();
+    }
+
+    window.addEventListener('resize', resizeArena);
+
+    // Initialize immediately without waiting for slow external fonts
+    resizeArena();
+    resetMallets();
+    resetPuck('p1');
+    updateHud();
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        updatePuckSpriteCache();
+      }).catch(() => {});
+    }
+
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
